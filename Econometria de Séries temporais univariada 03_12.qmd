@@ -1,0 +1,3300 @@
+---
+title: "Econometria II — Séries Temporais Univariadas"
+author: "Disciplina Econometria II — UFMT"
+date: 2025-10-16
+lang: pt-BR
+bibliography: references.bib
+csl: abnt.csl
+format:
+  html:
+    toc: true
+    number-sections: true
+    code-fold: show
+    code-tools: true
+  pdf:
+    number-sections: true
+  revealjs:
+    slide-level: 2
+execute:
+  echo: true
+  warning: false
+  message: false
+  cache: true
+  freeze: auto
+editor: visual
+---
+
+::: callout-note
+## Como usar este material
+
+-   Este arquivo `.qmd` pode ser renderizado como página HTML, PDF ou slides (Reveal.js).
+-   Todo o conteúdo original foi preservado. Apenas foram adicionadas melhorias de organização e usabilidade (sem resumo).
+:::
+
+::: callout-tip
+## Dicas rápidas (R + Quarto)
+
+-   Clique em **Show code** para revelar/ocultar os blocos de código.
+-   Use o atalho **Ctrl+Shift+Enter** (ou **Cmd+Shift+Enter**) para executar um chunk no RStudio/VSCode.
+-   Resultados importantes recebem rótulos para referência cruzada (ex.: @fig-acf, @tbl-parametros).
+:::
+
+```{r}
+#| label: setup
+#| knitr: '{r setup, include=FALSE}'
+knitr::opts_chunk$set(echo = TRUE)
+knitr::opts_chunk$set(
+    dev.args = list(pointsize = 10)) # Controla o tamanho da fonte no gráfico
+
+```
+
+# Econometria de Séries Temporais Univariadas
+
+As aulas terão um forte componente prático, com resolução de exercícios aplicados e interpretação de resultados. A introdução de cada tema será feita com base teórica sólida, seguida de atividades que desafiam os alunos a utilizarem os conceitos em contextos reais.
+
+Esse material está estruturado para servir como um guia abrangente, tanto para o ensino quanto para o aprendizado autônomo. Ao final do curso, espera-se que os alunos sejam capazes de modelar séries temporais univariadas, diagnosticar seus problemas e realizar previsões com segurança e rigor técnico.
+
+## Introdução
+
+O estudo de séries temporais é fundamental em diversas áreas do conhecimento, especialmente na economia, onde dados organizados em sequência temporal são abundantes. A análise de séries temporais permite compreender padrões, realizar previsões e testar hipóteses sobre fenômenos econômicos dinâmicos. Por exemplo, entender a evolução do Produto Interno Bruto (PIB) ao longo do tempo, prever os preços de commodities agrícolas, analisar a volatilidade do mercado financeiro e avaliar os impactos de políticas econômicas em variáveis macroeconômicas são aplicações clássicas que demandam um conhecimento sólido sobre séries temporais.
+
+Uma série temporal pode ser definida como uma sequência de observações ordenadas no tempo. Sua análise vai além da simples descrição dos dados, buscando identificar relações estruturais e padrões que permitem inferências e previsões. Tanto Bueno (2012) como Enders (2014) estabelecem que a estrutura de uma série temporal se dá em 4 componentes distintos: tendência, sazonalidade, cíclico e irregular. Esses componentes são elementos frequentemente presentes e exigem ferramentas apropriadas para modelagem e interpretação.
+
+Neste material, abordaremos inicialmente séries temporais univariadas, ou seja, aquelas que analisam uma única variável ao longo do tempo. Este é o primeiro passo para entender os fundamentos da análise temporal antes de avançar para modelos mais complexos, como os multivariados. O conteúdo foi estruturado em tópicos que permitem uma progressão didática, partindo de conceitos básicos até aplicações práticas:
+
+Fundamentos Teóricos: Inclui a definição de processos estocásticos, autocorrelação, estacionariedade, ergodicidade e outras propriedades essenciais para o estudo de séries temporais. Esses conceitos são a base para compreender a natureza dos dados temporais e as restrições que eles impõem à modelagem.
+
+**Modelos para Séries Temporais Estacionárias**: Exploraremos modelos como AR (Autorregressivo), MA (Médias Móveis) e ARMA (Autorregressivo e Médias Móveis), além de suas extensões sazonais. Também discutiremos métodos de estimação, diagnóstico e inferência.
+
+**Processos Não Estacionários e Transformações**: Analisaremos métodos para lidar com séries não estacionárias, como testes de raiz unitária, remoção de tendência e decomposição de séries. Essa etapa é crucial, dado que muitas séries econômicas apresentam comportamento não estacionário.
+
+**Modelos de Volatilidade**: Introduziremos os modelos ARCH, GARCH e suas variações, ferramentas indispensáveis para lidar com heterocedasticidade condicional, frequentemente observada em séries financeiras e de preços.
+
+Cada tópico será acompanhado de atividades práticas utilizando dados econômicos reais. Dessa forma, os alunos poderão consolidar os conceitos por meio da aplicação, utilizando ferramentas computacionais como o R para realizar análises, ajustar modelos e interpretar os resultados.
+
+Dentro desse contexo, pode-se observar algumas aplicações econômicas associadas à análise de séries temporais:
+
+**Previsão de Preços**: Analisar e prever o comportamento dos preços de commodities, como soja, milho e petróleo.
+
+**Política Monetária**: Avaliar os impactos de variações na taxa de juros sobre o consumo e o investimento ao longo do tempo.
+
+**Mercado Financeiro**: Estimar a volatilidade de ativos financeiros e desenvolver estratégias de gestão de risco.
+
+**Planejamento Econômico**: Modelar séries temporais de PIB ou inflação para orientar decisões de políticas públicas.
+
+```{r}
+#| label: chunk-02
+# Pacotes necessários
+library(tidyverse)
+library(readxl) # Para arquivos .xls e .xlsx
+library(ggplot2)
+library(patchwork)
+
+# Carregar os dados
+# Ajuste os caminhos conforme os arquivos enviados
+soja <- read_excel("1.xls") # Concessões de crédito
+credito <- read_excel("Crédito BACEN.xlsx") # Preço da soja
+igp_di <- read_excel("ipeadata[10-12-2024-10-28].xls") # IGP-DI
+
+colnames(igp_di)
+
+# Processar os dados
+# Assuma que as séries possuem as colunas corretas; ajustaremos conforme os dados.
+# Crédito
+credito <- credito %>%
+  rename(Data = Data, Valor = creditofi) %>%  # Substitua os nomes reais das colunas
+  mutate(Data = as.Date(Data, format = "%m-%Y"))
+
+# Soja
+soja <- soja %>%
+  rename(Data = data, Valor = preco) %>%  # Substitua os nomes reais das colunas
+  mutate(Data = as.Date(Data, format = "%d-%m-%Y"))
+
+# IGP-DI
+igp_di <- igp_di %>%
+  rename(Data = Data, Valor = "IGP-DI") %>%  # Substitua os nomes reais das colunas
+  mutate(Data = as.Date(Data, format = "%m-%Y"))
+
+# Gráficos com ggplot
+# Gráfico da série de crédito
+grafico_credito <- ggplot(credito, aes(x = Data, y = Valor)) +
+  geom_line(color = "blue") +
+  labs(title = "Concessões de Crédito - Pessoas Físicas (Total)",
+       x = "Ano",
+       y = "R$ Milhões") +
+  theme_minimal()
+
+# Gráfico do preço da soja
+grafico_soja <- ggplot(soja, aes(x = Data, y = Valor)) +
+  geom_line(color = "green") +
+  labs(title = "Preço da Soja (R$ por saca) - Mato Grosso",
+       x = "Ano",
+       y = "R$ por saca") +
+  theme_minimal()
+
+# Gráfico do índice IGP-DI
+grafico_igp <- ggplot(igp_di, aes(x = Data, y = Valor)) +
+  geom_line(color = "red") +
+  labs(title = "Índice de Inflação IGP-DI",
+       x = "Ano",
+       y = "Índice") +
+  theme_minimal()
+
+
+# Suponha que você já tenha os gráficos `grafico_credito`, `grafico_soja` e `grafico_igp`
+layout <- grafico_credito + grafico_soja + grafico_igp +
+  plot_layout(ncol = 1)  # 1 coluna, 3 linhas (ou ajuste conforme necessário)
+
+print(layout)
+
+
+# Exibição dos gráficos
+print(grafico_credito)
+print(grafico_soja)
+print(grafico_igp)
+```
+
+### Processos estocásticos e processos geradores
+
+Um processo temporal estocástico é uma coleção de variáveis aleatórias ${[y_1; y_2; y_3, ..., y_T]}$ indexadas no tempo, representando a evolução de um sistema incerto. Uma perspectiva sobre processos estocásticos é aquela em que dentro de diversar possibilidades existentes de ocorrência de um evento, observamos somente aquela. Poderia existir diversar outras realizações (pense como um multiverso). A observação daquele elemento funcionou como uma "amostra" para aquele momento, e foi garantida pelo seu processo gerador (que conversaremos mais a frente).
+
+Em econometria de séries temporais, os processos estocásticos são utilizados para modelar dados observados ao longo do tempo, como preços, taxas de câmbio ou produção. Podemos observar diversos tipos de Processos Estocásticos. Esses processos estocásticos podem ser classificados de diferentes maneiras, incluindo:
+
+**Tempo Discreto vs. Tempo Contínuo**: Processos em tempo discreto têm observações em intervalos fixos (ex.: séries temporais econômicas mensais ou trimestrais). Processos em tempo contínuo têm observações a qualquer instante de tempo (ex.: modelos financeiros como o movimento Browniano).
+
+**Determinísticos vs. Estocásticos**: Um processo determinístico é completamente previsível e não possui componentes aleatórios. Um processo estocástico inclui incerteza, tornando a previsão exata impossível.
+
+**Estacionários vs. Não Estacionários**: Processos estacionários possuem propriedades estatísticas invariantes no tempo. Processos não estacionários apresentam mudanças em sua média, variância ou covariância ao longo do tempo.
+
+**Markovianos vs. Não-Markovianos**: Processos Markovianos dependem apenas do estado atual, e não de estados passados (ex.: cadeia de Markov). Processos não-Markovianos dependem de múltiplos estados passados.
+
+Mas os processos estocásticos, como foi dito anteriormente, baseia-se sua observação a partir da ocorrência daquela observação propriamente dita. Nesse contexto, a sua ocorrência se deu por conta do processo gerador de uma série temporal. Esse componente descreve a regra matemática ou probabilística que rege a geração das observações. Por exemplo, o comportamento dos retornos de ativos financeiros pode ser descrito por um processo de ruído branco ou um modelo ARMA, ou como no exemplo a seguir, um processo Autorregressivo (que posteriormente iremos analisar). É interessante destacar que dentre diversas realizações que poderiam ocorrer (aqui trabalhamos somente duas realizações), tomamos para análise somente aquela que efetivamente ocorreu, que nesse caso, é a nossa série.
+
+De forma mais criteriosa, o processo gerador é o mecanismo probabilístico que define como cada valor de $y_t$ ocorrerá. Nesse sentido, como no exemplo apresentado à seguir, temos o nosso processo Autorregressivo de primeira ordem, ou AR(1), definido como sendo:
+
+```{=tex}
+\begin{equation}
+
+
+y_t=\phi x_t+\varepsilon_t (\#eq:1)
+  
+  
+\end{equation}
+```
+Em que $x_t$ é o valor no tempo;$\phi$ é o coeficiente de autoregressão; $\varepsilon_t$é um termo de erro aleatório com média zero e variância constante - **ruído branco**[^1], ou seja, $\varepsilon_t \sim NID(0, \sigma^2)$. O processo gerador é essencial para modelar séries temporais, pois descreve a estrutura de dependência temporal e permite fazer previsões e inferências.
+
+[^1]: Iremos discutir o conceito posteriormente na seção [Ruído Branco]
+
+A seguir iremos observar um breve exemplo de processo estocástico sendo estabelecido por um processo gerador. Nesse caso, como já observamos, trata-se de um processo AR(1). O que trabalhamos é a "Série efeitivamente observada" (como se tomassemos a série de preços de uma *commodity*, ou ainda a série de PIB). No entanto esses eventos poderia ter ocorrido de uma outra maneira (como a "Série que poderia ter sido observada"). Note que ambas foram geradas pelo mesmo processo, mas não se tratam da mesma série estocástica.
+
+```{r}
+#| label: chunk-03
+# AR(1) com phi = 0.6
+library(ggplot2)
+ar.sim1 <- arima.sim(n=100, list(ar=c(0.6))) 
+ar.sim2 <- arima.sim(n=100, list(ar=c(0.6))) 
+# Criando um data frame para as séries
+df <- data.frame(
+  Tempo = 1:100,
+  Processo1 = ar.sim1,
+  Processo2 = ar.sim2
+)
+
+# Convertendo para o formato longo (necessário para ggplot2)
+df_long <- tidyr::pivot_longer(
+  df,
+  cols = c(Processo1, Processo2),
+  names_to = "Processo",
+  values_to = "Valor"
+)
+
+# Criando o gráfico com ggplot2
+ggplot(df_long, aes(x = Tempo, y = Valor, color = Processo)) +
+  geom_line(linewidth = 1) +
+  labs(
+    title = "Processo estocástico gerado por AR(1) com parâmetro igual a 0,6",
+    x = "Tempo",
+    y = "Processo"
+  ) +
+  scale_color_manual(values = c("red", "black"), labels = c("Série efeitivamente observada", "Série que poderia ter sido observada")) +
+  theme_minimal() +
+  theme(legend.title = element_blank())
+```
+
+### Autocovariância e Autocorrelação
+
+A autocovariância e a autocorrelação são conceitos fundamentais na análise de séries temporais, pois descrevem como os valores de uma variável estão relacionados ao longo do tempo. Essas medidas permitem identificar padrões, detectar dependências temporais e ajudar na escolha de modelos adequados para analisar séries temporais. Como veremos na seção [Identificação dos modelos].
+
+#### Autocovariância
+
+A autocovariância mede a relação linear entre os valores de uma série em dois períodos distintos, $t$ e $t-k$, onde $k$ é o defasamento (ou lag). Ela reflete a dependência entre os valores passados e atuais. Matematicamente, é definida como:
+
+```{=tex}
+\begin{equation}
+
+\gamma_k=Cov\{[y_t-E(y_t)][y_{t-k}-E(y_{t-k})]\} (\#eq:2)
+
+\end{equation}
+```
+onde $y_t$ é o valor no tempo; $y_{t-k}$ é o valor da série defasado em $k$ períodos.
+
+A autocovariância depende do defasamento $k$, e sua magnitude reflete a intensidade da relação entre os valores de $y_t$ e $y_{t-k}$. Para processos estacionários, $\gamma_k$ não varia com o tempo, dependendo apenas de $k$.
+
+Propriedades Importantes da Autocovariância:
+
+**i. Simetria**: $\gamma_k=\gamma_{-k}$
+
+**ii. Máximo em** $k=0$: A autocovariância no lag 0 ($\gamma_0$) é igual à variância da série.
+
+#### Autocorrelação
+
+A autocorrelação normaliza a autocovariância, permitindo comparações entre séries temporais de escalas diferentes. É definida como:
+
+```{=tex}
+\begin{equation}
+
+\rho_k=\gamma_k/\gamma_0 (\#eq:3)
+
+\end{equation}
+```
+Em que $\rho_k$ é o coeficiente de autocorrelação no lag $k$; $\gamma_0$ é a variância da série. O coeficiente de autocorrelação varia entre $-1$ e $1$, sendo que:\
+$\rho_k>0$: Indica uma relação positiva entre $y_T$ e $y_{t-k}$ (valores seguem a mesma direção). $\rho_k<0$: Indica uma relação negativa (valores seguem direções opostas). $\rho_k=0$: Indica ausência de relação linear no lag $K$. A autocorrelação é amplamente utilizada para identificar padrões em séries temporais, como sazonalidade e dependência temporal.
+
+### Estacionariedade e Ergodicidade
+
+A estacionariedade e a ergodicidade são conceitos centrais na análise de séries temporais, fundamentais para garantir que as inferências feitas a partir dos dados sejam confiáveis e representem adequadamente o processo gerador da série. Ambas as propriedades desempenham papéis cruciais na modelagem, previsão e validação de hipóteses.
+
+#### Estacionariedade
+
+A estacionariedade descreve a invariância das propriedades estatísticas de um processo estocástico ao longo do tempo. Em termos simples, uma série estacionária tem comportamento estatístico constante, o que facilita a modelagem e previsão.
+
+Existem dois tipos principais de estacionariedade:
+
+**Estacionariedade Estrita (ou Forte)**: Um processo $\{y_T\}$ é dito como fortemente estacionário se a distribuição conjunta de $(y_{t_1}, y_{t_2}, y_{t_3}, ..., y_{t_k})$ não depender do tempo $t$. Em outras palavras, as propriedades probabilísticas do processo são invariantes a translações no tempo. Se for dito que a variável apresenta distribuição normal, isso ocorrerá para qualquer período relacionado, qualquer que seja ele.
+
+Formalmente, para qualquer $k$:
+
+```{=tex}
+\begin{equation}
+
+f(y_{t_1}, y_{t_2}, y_{t_3}, ..., y_{t_k})=f(y_{t_1+k}, y_{t_2+k}, y_{t_3+k}, ..., y_{t_k+k}) (\#eq:4)
+
+\end{equation}
+```
+Na prática, a verificação de estacionariedade estrita é complexa, pois envolve toda a distribuição do processo.
+
+**Estacionariedade Fraca (ou Covariância-Estacionariedade)**: A estacionariedade fraca (ou simplesmente estacionário) é uma condição menos restritiva e mais aplicável em análises práticas. Um processo é estacionário em sentido fraco se:
+
+**i)** A média é constante ao longo do tempo: $E(y_t)=\mu \quad \forall t$
+
+**ii)** A variância é constante e finita: $VAR(y_t)=\sigma^2 \quad \forall t$
+
+**iii)** A autocovariância depende apenas do lag $k$ e não do tempo $t$: $\gamma_k=Cov(y_t;y_{t-k})\quad \forall k$
+
+Mas nesse contexto, por qual motivo é importante a definição de estacionariedade? A estacionariedade é essencial porque muitos métodos de análise e modelagem de séries temporais, como os modelos ARMA, assumem que os dados são estacionários. Isso se deve a razões como:
+
+**Previsibilidade**: Em séries estacionárias, as relações temporais são mais estáveis e, portanto, previsíveis.
+
+**Propriedades estatísticas consistentes**: A média, a variância e a autocorrelação permanecem constantes, permitindo estimativas confiáveis.
+
+**Evitar regressões espúrias**: Séries não estacionárias podem levar a resultados enganosos, como altas correlações entre variáveis sem relação causal.
+
+Quando uma série não é estacionária, técnicas como diferenciação (remoção de tendência ou sazonalidade) podem ser aplicadas para transformá-la em estacionária. Isso será discutido em maior detalhe em seções posteriores, especialmente na análise de processos não estacionários e testes de raiz unitária.
+
+#### Ergodicidade
+
+A ergodicidade está relacionada à capacidade de inferir propriedades do processo gerador a partir de uma única realização da série. Vamos considerar que observamos uma única série, como por exemplo, os retornos financeiros de um ativo. Enquanto a estacionariedade garante que as propriedades estatísticas não mudem no tempo, a ergodicidade assegura que as propriedades amostrais (como a média) convergem para as propriedades populacionais (como a esperança matemática). No nosso exemplo, não importa o período de realização observada da nossa série de retornos, se falarmos que a série apresenta ergodicidade, a média dos valores observados irão convergir para a média populacional.
+
+De forma geral, pode-se definir que há ergodicidade quando:
+
+```{=tex}
+\begin{equation}
+
+\lim_{T\to\infty} \frac{1}{T} \sum_{t=1}^{T} y_t =E(y_t) (\#eq:5)
+
+\end{equation}
+```
+é ergódico em relação à média se, ao longo do tempo $T$, a média amostral convergir para a esperança matemática do processo. A ergodicidade depende da forma como as observações ao longo do tempo estão relacionadas. Se as dependências entre os valores de $y_t$ diminuem suficientemente rápido (autocorrelação decai), é mais provável que o processo seja ergódico.
+
+Mas se tratando da importância da ergodicidade, pode-se observar que existem alguns elementos à serem discutidos, como:
+
+**Validade Estatística**: Mesmo que uma série seja estacionária, se não for ergódica, as estimativas amostrais podem não representar o verdadeiro comportamento do processo.
+
+**Inferência Prática**: Em contextos empíricos, geralmente temos apenas uma realização da série temporal. A ergodicidade garante que essa realização seja suficiente para caracterizar o processo gerador.
+
+#### Relação entre Estacionariedade e Ergodicidade
+
+Embora os dois conceitos estejam relacionados, a estacionariedade não implica necessariamente ergodicidade, e vice-versa. Um processo pode ser estacionário, mas não ergódico, se a dependência entre os valores de $y_t$ for muito forte (por exemplo, em processos com estrutura de longo alcance). A ergodicidade depende mais da dinâmica temporal e da estrutura de dependência do processo do que da invariância das propriedades estatísticas (quando afirmamos isso, estamos garantindo que a ergodicidade é mais restrita que a estacionariedade).
+
+|                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ***NOTA:*** **Comentários Futuros**: Nas próximas seções, abordaremos ferramentas práticas para verificar estacionariedade, como os testes de raiz unitária (Dickey-Fuller, KPSS, Phillips-Perron, etc.), bem como métodos para lidar com séries não estacionárias (como diferenciação e remoção de tendências). Além disso, discutiremos como a análise da autocorrelação e a escolha de modelos apropriados são influenciadas pela presença ou ausência de estacionariedade e ergodicidade. A discussão sobre ergodicidade será retomada ao tratar de aspectos mais avançados, como modelagem de séries temporais multivariadas, onde a convergência das propriedades amostrais é crucial para inferências robustas. |
+
+### Ruído Branco
+
+O conceito de ruído branco é central na análise de séries temporais, pois ele representa o componente aleatório em um processo estocástico, idealizado frequentemente usado como base para a modelagem e como critério para avaliar a adequação de modelos ajustados. Nesse contexto, é possível definir $\{\varepsilon_t\}$ como sendo o ruído branco quando:
+
+```{=tex}
+\begin{equation}
+
+E[\varepsilon_t]=0, \quad VAR[\varepsilon_t]=\sigma^2,\quad Cov[\varepsilon_t,\varepsilon_{t-k}]=0 \quad \forall k \neq 0 (\#eq:6)
+
+\end{equation}
+```
+Em termos gerais, chamamos de ruído branco se suas observações forem independentes e identicamente distribuídas (i.i.d.) com média zero e variância constante. Em resumo, um ruído branco é imprevisível e desprovido de estrutura temporal, com cada observação sendo independente das demais. O ruído branco gaussiano é uma variante em que os valores $\varepsilon_t$ seguem uma distribuição normal $(\varepsilon_t \sim NID(0, \sigma^2))$.
+
+**I. Características Principais**
+
+*i. Autocorrelação*: Em um ruído branco, a função de autocorrelação para qualquer defasagem $k$ é igual a zero, exceto em $k=0$, onde o valor é 1. Isso reflete a ausência de dependência temporal.
+
+*ii. Espectro de Potência*: No domínio da frequência, um ruído branco tem potência constante em todas as frequências, o que significa que não há padrões específicos predominantes em seu comportamento. Ele é "branco" por analogia com a luz branca, que contém todas as frequências em intensidade igual.
+
+**II. Importância do Ruído Branco**
+
+*i. Modelo Base*: Muitos modelos de séries temporais, como ARIMA, assumem que os resíduos finais (após o ajuste do modelo) sejam ruído branco. Se os resíduos apresentam estrutura (autocorrelação, por exemplo), o modelo é inadequado.
+
+*ii. Simulação*: O ruído branco é usado para gerar séries sintéticas em simulações e para estudar propriedades estatísticas de métodos.
+
+*iii. Ruído Branco vs. Séries Reais*: Na prática, as séries temporais reais raramente são ruído branco puro, pois possuem estrutura temporal e dependência, o que exige modelagem.
+
+### Processos Médias Móveis
+
+Os processos de médias móveis são uma das formas mais simples de modelagem de dependência em séries temporais. Um processo de médias móveis de ordem $q$, ou simplesmente $MA(q)$ é definido como sendo:
+
+```{=tex}
+\begin{equation}
+
+y_t=\mu + \varepsilon_t + \theta_1\varepsilon_{t-1} + \theta_2\varepsilon_{t-2} + \theta_3\varepsilon_{t-3}+ \cdots 
++ \theta_q\varepsilon_{t-q} (\#eq:7)
+
+\end{equation}
+```
+Em que $y_t$ trata-se da nossa série temporal; $\mu$ é a média da série; $\varepsilon_t$ são ruidos brancos; e $\theta_i \quad \forall i=1, 2, ..., q$ são os parâmetros do modelo.
+
+**Características**: Cabe salientar que os processos de Médias Móveis satisfazem a definição de estacionariedade, ou seja, a esperança $E(y_t)$ é constante e finita para quaisquer que sejam $t$, assim como a variância (é finita). E em relação à autocovariância, as mesmas não dependem de $t$, e sim em relação à $j$ (lags de defasagem). Isso pode ser observado pelas desmostrações abaixo:
+
+```{=tex}
+\begin{equation}
+
+E(y_t)=\mu + E(\varepsilon_t) + \theta_1E(\varepsilon_{t-1}) + \theta_2E(\varepsilon_{t-2}) + \theta_3E(\varepsilon_{t-3})+ \cdots 
++ \theta_qE(\varepsilon_{t-q}) = \mu (\#eq:8)
+
+\end{equation}
+```
+```{=tex}
+\begin{equation}
+
+Var(y_t) = E(y_t-\mu)^2 = E(\varepsilon_t + \theta_1\varepsilon_{t-1} + \theta_2\varepsilon_{t-2} + \theta_3\varepsilon_{t-3}+ \cdots 
++ \theta_q\varepsilon_{t-q})^2 = \sum_{j=0}^{q} {{\theta_j}^2}E({\varepsilon_{t-j}}^2)=\sigma^2 \sum_{j=0}^{q} {{\theta_j}^2} (\#eq:9)
+
+\end{equation}
+```
+```{=tex}
+\begin{equation}
+
+\gamma_j = \begin{cases} [\theta_j+\theta_{j+1}\theta_1+\theta_{j+2}\theta_2+...+\theta_q\theta_{q-j}]\sigma^2, & \mbox{para} \quad \mbox{ $j=1, 2, \cdots, q$} \\ 0, & \mbox{para} \quad \mbox{$j>q$} \end{cases} (\#eq:10)
+
+\end{equation}
+```
+Nesse sentido pode-se observar que a função de autocorrelação de um processo $MA(q)$ se extingue para lags maiores que $q$. Isso facilita a identificação de sua ordem (como veremos na seção [Identificação dos modelos]). Cabe como exercício observar o comportamento de uma série cujo processo gerador é $MA(q)$ com $q=1, 2, 3$.
+
+A título de exemplificação, em um processo $MA(2)$, observa-se que a autocovariância será dada por:
+
+```{=tex}
+\begin{equation}
+
+\gamma_j = 
+
+\begin{cases} 
+
+\sigma^2(1+{{\theta_1}^2}+{{\theta_2}^2}), & \mbox{para} \quad \mbox{ $j=0$} \\
+
+\sigma^2(1+{{\theta_1}}+{\theta_1{\theta_2}}), & \mbox{para} \quad \mbox{$j=1$} \\
+
+\sigma^2(\theta_2), & \mbox{para} \quad \mbox{$j=2$} \\
+
+0, & \mbox{para} \quad \mbox{$j>2$} (\#eq:11)
+
+\end{cases}
+
+\end{equation}
+```
+Enquanto que sua autocorrelação será dada por:
+
+```{=tex}
+\begin{equation}
+
+\gamma_j = 
+
+\begin{cases} 
+
+1, & \mbox{para} \quad \mbox{ $j=0$} \\
+
+\frac {(1+{{\theta_1}}+{\theta_1{\theta_2}})} {(1+{{\theta_1}^2}+{{\theta_2}^2})}, & \mbox{para} \quad \mbox{$j=1$} \\
+
+\frac {(\theta_2)} {(1+{{\theta_1}^2}+{{\theta_2}^2})}, & \mbox{para} \quad \mbox{$j=2$} \\
+
+0, & \mbox{para} \quad \mbox{$j>2$} (\#eq:12)  
+
+\end{cases}
+
+\end{equation}
+```
+De forma breve, conforme pode ser observado na equação acima, podemos utilizar o resultado da autocorrelação para estabelecer padrões de identificação de um determinado processo $MA(q)$. Conforme veremos posteiormente, trata-se exatamente de um ferramental importantíssimo para determinação do processo e sua estimação.
+
+Antes de terminarmos essa seção vamos verificar o comportamento gráfico de alguns exemplos de séries simuladas associadas ao processo de Médias Móveis. O que faremos é uma breve **Simulação de um Modelo** $MA(q)$, em que são apresentados quatro (4) exemplos simulados de um processo $MA(1)$ para diferentes valores de $\theta_1$, nesse caso, $-0,8$, $-0,3$, $0,3$ e $0,9$ e os respectivos gráficos. Esses exemplos serão retomados posteriormente (para entendermos o comportamento atrelado à sua função de autocorrelação).
+
+```{r}
+#| label: chunk-04
+#| fig-cap: ""
+library(latex2exp)
+
+par(mfrow = c(2, 2)) # Configuração para exibir 4 gráficos
+
+# MA(1) com theta = -0,8
+ma.sim1 <- arima.sim(n = 100, list(ma = c(-0.8))) 
+plot(ma.sim1, main = TeX("Processo MA(1) com $\\theta_1 = -0,8$"), xlab = "Tempo", ylab = "Valor", type = "l")
+
+# MA(1) com theta = -0,3
+ma.sim2 <- arima.sim(n = 100, list(ma = c(-0.3))) 
+plot(ma.sim2, main = TeX("Processo MA(1) com $\\theta_1 = -0,3$"), xlab = "Tempo", ylab = "Valor", type = "l")
+
+# MA(1) com theta = 0,3
+ma.sim3 <- arima.sim(n = 100, list(ma = c(0.3))) 
+plot(ma.sim3, main = TeX("Processo MA(1) com $\\theta_1 = 0,3$"), xlab = "Tempo", ylab = "Valor", type = "l")
+
+# MA(1) com theta = 0,9
+ma.sim4 <- arima.sim(n = 100, list(ma = c(0.9))) 
+plot(ma.sim4, main = TeX("Processo MA(1) com $\\theta_1 = 0,9$"), xlab = "Tempo", ylab = "Valor", type = "l")
+
+```
+
+### Processos Autorregressivos
+
+Os processos autorregressivos, ou $AR(p)$, são amplamente utilizados para modelar séries temporais devido à sua simplicidade e utilidade em capturar dependências temporais em dados. A ideia central de um processo é que o valor atual da série pode ser explicado como uma combinação linear dos valores passados, acrescida de um termo de ruído branco. Em economia, muitas das séries temporáis observadas apresentam esse tipo de processo gerador. De forma generalizada, um modelo baseado em um processo $AR(p)$ é dado por
+
+```{=tex}
+\begin{equation}
+
+y_t = c + \phi_1 y_{t-1} + \phi_2 y_{t-2} + \cdots + \phi_p y_{t-p} + \varepsilon_t. (\#eq:13)
+
+\end{equation}
+```
+Em que $y_t$ é o valor atual da série no tempo; $\phi_i \quad \forall i=1, 2, ..., p$ são os coeficientes do modelo; e $\varepsilon_t$ é o ruído branco.
+
+**Características**: Cabe salientar que os processos autorregressivos satisfazem a definição de estacionariedade, ou seja, a esperança $E(y_t)$ é constante e finita para quaisquer que sejam $t$ (independem do tempo), assim como a variância (é finita). No entanto, isso só pode ser atingido quando leva-se em consideração os parâmetros do processo. Como veremos posteriormente, podem haver situações que em um processo $AR(p)$ não atinja a estacionariedade. Isso pode ser observado quando, por exemplo, um processo $AR(1)$ tem como parâmetro $\phi>1$.
+
+Nesse contexto, é possível demonstrar que $y_t=c + \lim_{j \to T} \phi^j y_{t-j-1} + \sum_{i=0}^{T} \phi^i\varepsilon_{t-i}$, e considerando que $\phi>1$, o processo terá como valor esperado $E(y_t)=c + \lim_{j \to T} \phi^j y_{t-j-1}$, em que a última parcela da expressão será um componente explosivo, garantindo assim a não estacionariedade do processo. De forma geral, como é demonstrado por Hamilton (1994), assim como Enders (2012), para um processo generalizado como \@ref(eq:13), se tivermos as raízes da polinomial $(1-\phi_1z-\phi_2z^2-\cdots-\phi_pz^p)$ fora do círculo unitário, ou equivalentemente $(\lambda^p-\phi_1\lambda^{p-1}-\phi_2\lambda^{p-2}-\cdots-\phi_p)$ dentro do círculo unitário, estaremos obedecendo os critérios para que o processo seja estacionário, e poderá ser representado como um processo $MA(\infty)$. Discutiremos essas propriedades mais a frente (cabe ainda a ressalva de que, na seção acerca da [Invertibilidade], será verificado que todo processo de médias móveis de ordem q, ou seja, $MA(q)$ pode ser escrito na forma de processo autorregressivo de ordem infinita, nesse caso, $AR(\infty)$).
+
+O que cabe aqui é que, se respeitado o pressuposto de "raiz unitária", haverá estacionáriedade para o processo autorregressivo. Dessa maneira, considerando estacionariedade do processo $AR(p)$, em relação à autocovariância, as mesmas não dependem de $t$, e sim em relação à $j$ (lags de defasagem, da mesma forma que processos $MA(q)$). Isso pode ser observado pela equação \@ref(eq:14).
+
+```{=tex}
+\begin{equation}
+
+\rho_j = \phi_1\rho_{j-1}+\phi_2\rho_{j-2}+\cdots+\phi_p\rho_{j-p} (\#eq:14)
+
+\end{equation}
+```
+No entanto, diferentemente do processo $MA(q)$, em que se extingue para lags maiores que $q$, a função de autocorrelação de um processo $AR(p)$ irá se manter ao longo de todo o processo de defesagem. Retomaremos essa discussão posteriormente (no caso, trata-se do processo de identificação).
+
+Como fizemos na seção anterior, vamos verificar o comportamento gráfico de alguns exemplos de séries simuladas associadas ao processos autorregressivos. O que faremos é uma breve **Simulação de um Modelo** $AR(p)$, em que são apresentados quatro (4) exemplos simulados de um processo $AR(1)$ para diferentes valores de $\phi_1$, nesse caso, $-0,9$, $-0,5$, $0,5$ e $0,9$ e os respectivos gráficos. Esses exemplos serão retomados posteriormente (para entendermos o comportamento atrelado à sua função de autocorrelação).
+
+```{r}
+#| label: chunk-05
+#| fig-cap: ""
+library(latex2exp)
+
+par(mfrow = c(2, 2)) # Configuração para exibir 4 gráficos
+
+# AR(1) com phi = -0,9
+ar.sim1 <- arima.sim(n = 100, list(ar = c(-0.9))) 
+plot(ar.sim1, main = TeX("Processo AR(1) com $\\phi_1 = -0,9$"), xlab = "Tempo", ylab = "Valor", type = "l")
+
+# AR(1) com phi = -0,5
+ar.sim2 <- arima.sim(n = 100, list(ar = c(-0.5))) 
+plot(ar.sim2, main = TeX("Processo AR(1) com $\\phi_1 = -0,5$"), xlab = "Tempo", ylab = "Valor", type = "l")
+
+# AR(1) com phi = 0,5
+ar.sim3 <- arima.sim(n = 100, list(ar = c(0.5))) 
+plot(ar.sim3, main = TeX("Processo AR(1) com $\\phi_1 = 0,5$"), xlab = "Tempo", ylab = "Valor", type = "l")
+
+# AR(1) com phi = 0,9
+ar.sim4 <- arima.sim(n = 100, list(ar = c(0.9))) 
+plot(ar.sim4, main = TeX("Processo AR(1) com $\\phi_1 = 0,9$"), xlab = "Tempo", ylab = "Valor", type = "l")
+
+```
+
+### Processos Autorregressivos e de Médias móveis
+
+Os processos $ARMA(p, q)$ combinam as características dos processos autorregressivos (AR) e de médias móveis (MA). Essa classe de modelos é amplamente utilizada em séries temporais para capturar tanto a dependência linear entre os valores passados da série (AR) quanto os choques aleatórios passados (MA).
+
+Um processo $ARMA(p, q)$ é definido como:
+
+```{=tex}
+\begin{equation}
+
+y_t = \phi_1 y_{t-1} + \phi_2 y_{t-2} + \cdots + \phi_p y_{t-p} + \varepsilon_t + \theta_1 \varepsilon_{t-1} + \theta_2 \varepsilon_{t-2} + \cdots + \theta_q \varepsilon_{t-q} (\#eq:15)
+      
+\end{equation}
+```
+Em que: $p$ é a ordem do processo autorregressivo (AR);
+
+$q$ é a ordem do componente de médias móveis (MA);
+
+$\phi_i, \forall i=1, 2, 3, \cdots, p$ são os coeficientes autorregressivos,
+
+$\theta_i, \forall i=1, 2, 3, \cdots, q$ são os coeficientes de médias móveis,
+
+$\varepsilon_t \sim NID(0,\sigma^2)$ é um ruído branco.
+
+Essa equação pode ser expressa de forma mais compacta como:
+
+```{=tex}
+\begin{equation}
+
+\Phi(L) y_t = \Theta(L) \varepsilon_t (\#eq:15)
+
+\end{equation}
+```
+onde $\Phi(L) = 1 - \phi_1L - \phi_2L^2 + \cdots + \phi_pL^p$ ; $\Theta(L)=1-\Theta_1L-\Theta_2L^2 + \cdots + \Theta_qL^q$ ; e $L$ é o operador de defasagem (nesse contexto, definimos $L$ como tendo a seguinte propriedade $L^kX_t=X_{t-k}$). Cabe destacar que esse último conceito será melhor tratado nas seções [Filtros] e [Invertibilidade].
+
+Casos mais específicos dos processos $ARMA(p,q)$:
+
+$ARMA(1, 1)$: No caso dos processos $ARMA(1,1)$ a equação é $y_t = \phi_1 y_{t-1} + \varepsilon_t + \theta_1 \varepsilon_{t-1}$.
+
+$ARMA(2, 1)$: Para $ARMA(2,1)$, temos $y_t = \phi_1 y_{t-1} + \phi_2 y_{t-2} + \varepsilon_t + \theta_1\varepsilon_{t-1}$.
+
+$ARMA(1, 2)$: Para $ARMA(1,2)$, a equação é $y_t = \phi_1 y_{t-1} + \varepsilon_t + \theta_1 \varepsilon_{t-1} + \theta_2 \varepsilon_{t-2}$
+
+Isso pode ser feito
+
+```{r}
+#| label: chunk-06
+#| fig-cap: ""
+par(mfrow = c(2, 2)) # Configuração para exibir 4 gráficos
+
+# ARMA(1,1) com phi = -0,5 e theta=-0,9
+arma.sim1 <- arima.sim(n = 100, list(ar = c(-0.5),ma=c(-0,9))) 
+plot(arma.sim1, main = TeX("Processo ARMA(1,1) com $\\phi_1 = -0,5$ e $\\theta_1 = -0,9$"), xlab = "Tempo", ylab = "Valor", type = "l")
+
+# ARMA(1,1) com phi = 0,6 e theta=0,8
+arma.sim2 <- arima.sim(n = 100, list(ar = c(0.6),ma=c(0,8))) 
+plot(arma.sim2, main = TeX("Processo ARMA(1,1) com $\\phi_1 = 0,6$ e $\\theta_1 = 0,8$"), xlab = "Tempo", ylab = "Valor", type = "l")
+
+# ARMA(2,1) com phi1 = 0,5; phi2 = 0,4 e theta = 0,5
+arma.sim3 <- arima.sim(n = 100, list(ar = c(0.5,0.4),ma=c(0,5))) 
+plot(arma.sim3, main = TeX("Processo ARMA(2,1) com $\\phi_1 = 0,5$; $\\phi_2 = 0,4$ e $\\theta_1 = 0,5$"), xlab = "Tempo", ylab = "Valor", type = "l")
+
+# ARMA(1,2) com phi = 0,5; theta1 = 0,5 e theta2 = -0,7
+arma.sim4 <- arima.sim(n = 100, list(ar = c(0.5),ma=c(0.5,-0.7))) 
+plot(arma.sim4, main = TeX("Processo ARMA(1,2) com $\\phi_1 = -0,9$ ; $\\theta_1 = 0,5$ e $\\theta_2 = -0,7$"), xlab = "Tempo", ylab = "Valor", type = "l")
+```
+
+Um elemento importante dos modelos $ARMA(p,q)$ é de que os modelos deverão ser estaveis, ou seja, as raízes das equações características dos processos AR e MA devem estar simultaneamente fora do círculo unitário. Um exemplo muito interessante é dado tanto por Enders (2012) como por Bueno (2014).
+
+### Funções Geradoras de Autocovariâncias
+
+Como nas seções anteriores apresentaram anteriormente, iremos observar durante muitas vezes a necessidade de utilizar a autocovariância de uma série. Nesse sentido podemos fazer uso de algo que chamamos de Função Geradora de Autocovariância, ou $g_y(z)=\sum_{j=-\infty}^\infty \gamma_jz^j$, em que $\gamma_j$ são as autocovariâncias associada ao processo $y_t$, e $z^j$ é um escalar complexo.
+
+Em termos gerais, essa função nada mais é do que uma forma dinâmica de obtenção das autocovariância. Mas por qual motivo utilizar essa função? Como veremos posteriormente, há necessidade de conhecer as autocovariâncias/autocorrelações para diversas defesagens (lags). E essa função permite obter esses componentes de forma muito mais prática do que recorrer à todo o processo de geração da autocovariância/autocorrelação.
+
+Para maiores informações, consultar Bueno (2014)
+
+### Filtros
+
+Muitas vezes, ao longo de todo o estudo acerca da análise de séries temporais, haverá a necessidade de transformar ou ajustar a nossa série para atingirmos um determinado efeito. Essa transformação é denominada filtragem.
+
+Um exemplo disso seria a diferenciação da nossa série. Mas o que seria essa diferenciação? Como veremos posteiormente, para a estimação de nossos modelos, precisamos de séries estacionárias. Uma das ferramentas para corrigir esse tipo de situação é exatamente o que chamamos de diferenciação. Fazemos o seguinte com a nossa série:
+
+```{=tex}
+\begin{equation}
+
+y_t = (1-L)y_t=\Delta y_t (\#eq:16)
+
+\end{equation}
+```
+```{=tex}
+\begin{equation}
+
+h(L) = (1-L) (\#eq:17)
+
+\end{equation}
+```
+Dessa forma, por meio da função \@ref(eq:17) é que podemos observar a transformação da nossa série, ou seja, a função filtro.
+
+### Invertibilidade
+
+De forma geral, se tivermos um processo $MA(q)$ ele deverá ser invertível, ou seja, o processo $MA(q)$ deve apresentar condições para que possa ser escrito na forma $AR(\infty)$. Mais quais deverão ser essas condições? Vamos utilizar inicialmente um processo $MA(1)$, de forma que:
+
+```{=tex}
+\begin{equation}
+
+y_t = {\theta_1} {\varepsilon_{t-1}} + \varepsilon_t = (1+\theta_1 L)\varepsilon_t (\#eq:18)
+
+\end{equation}
+```
+Se considerarmos que $|\theta|<1$, ou seja, consideramos o processo estácionário (isso está atrelado a condição de que a raiz unitária do processo está dentro do círculo unitário), podemos reescrever o processo da seguinte forma:
+
+```{=tex}
+\begin{equation}
+
+y_t (1+\theta_1 L)^{-1} = \varepsilon_t (\#eq:19)
+
+\end{equation}
+```
+```{=tex}
+\begin{equation}
+
+y_t (1-\theta_1 L +{\theta_1}^2 L^2 - {\theta_1}^3 L^3 + \cdots ) = \varepsilon_t (\#eq:20)
+
+\end{equation}
+```
+```{=tex}
+\begin{equation}
+
+y_t = -{\sum_{j=1}}^{\infty} (-\theta_1)^j (y_{t-j}) + \varepsilon_t (\#eq:21)
+
+\end{equation}
+```
+Como é possível observar, o processo $MA(1)$ representado pela \@ref(eq:18), ou alternativamente por \@ref(eq:19), poderá ser reescrito pelo formato $AR(\infty)$, como é possível observar em \@ref(eq:21).
+
+Mas por qual motivo é importante apresentar a invertibilidade dos processos? Sem invertibilidade, a série não poderia ser estimada recursivamente, utilizando observações passadas e impediria de observar resultados únicos do processo de estimação. Uma seção inteira é dedida em Hamilton (1994) acerca do tema. Ainda há mais um elemento associado, sendo ele a necessidade de obstenção das funções de autocorrelações parciais, mas isso é deixado para tratar posteiormente (na seção [Função de Autocorrelação Parcial]).
+
+## Processos Estacionários
+
+Nessa seção iremos trabalhar uma metodologia que busca tratar em específico as séries temporáis univariadas. Essa metodologia, proposta por Box, Jenkins e Reinsel (1994), busca estabelecer uma estrutura para as nossas séries, ou processos geradores para a mesma. Um exemplo muito interessante é quando consideramos uma série de preços, ou mesmo inflação. Essa metodologia permitiria estabelecer que o modelo mais indicado para essa série seria um processo $AR(1)$, ou até mesmo $ARMA(2,1)$.
+
+Uma vez identificado esse tipo de processo, poderiamos estima-lo, e trabalhariamos com ele, garantindo a previsão da série. Gosto muito de considerar a metodologia proposta por Box, Jenkins e Reinsel como uma receita de bolo: podemos segui-la e poderíamos observar os resultados.
+
+Nesse sentido, essa metodologia deve seguir os seguintes passos:
+
+i)  Identificar as ordens $p$ e $q$ do modelo.
+
+ii) Estimar o(s) modelo(s).
+
+iii) Verifcar se os resíduos estimados não rejeitam a hipótese nula de que sejam um ruído branco. Se não rejeitam, passa-se para o próximo passo. Se rejeitam, retorna-se para o primeiro passo.
+
+iv) Prever.
+
+Infelizmente o mecanismo de identificação do processo associado à série não é tão simples como é dito. Ele é bem mais "chato" de ser implementado do que se imagina. Muitas vezes, quando temos à nossa disposição uma série temporal, ela pode fazer com que identifiquemos processos erronêos, levando à resíduos sem o comportamento de ruído branco. Por isso é dito que a melhor forma de garantir um adequado modelo estimado para uma série é a "experiência" do pesquisador. Quanto mais um pesquisador se dedicar em analisar séries, maior será o contato do mesmo com comportamentos distintos, reduzindo a chance de erros.
+
+Cabe salientar que, para toda essa seção, todo processo estacionário, mesmo não sendo linear, poderá ser reescrito como sendo linear. Isso garante que todo processo pode ser decomposto em um componente aleatório e um componte determinístico. Isso é garantido pelo Teorema de Word (para maiores detalhes, consultar Bueno, 2012).
+
+Portanto, tendo em vista todos esses elementos, partiremos para a análise das ferramentas utilizadas para a identificação dos modelos, assim como a posterior análise dos resultados obtidos após a estimação.
+
+### Função de Autocorrelação
+
+A Função de Autocorrelação (FAC) é uma ferramenta estatística fundamental para análise de séries temporais. Ela mede o grau de correlação linear entre os valores de uma série temporal em diferentes defasagens. No contexto da metodologia de Box, Jenkins e Reinsel, a FAC desempenha um papel central na identificação da estrutura de dependência temporal e na determinação da ordem de modelos $ARIMA(p, d, q)$
+
+Considerando uma série temporal estacionária ${y_t}$, em que $\mu=E(y_t)$ e $Var(y_t)=\sigma^2$, podemos definir sua função de autocorrelação (FAC) $\rho_k$ como sendo:
+
+```{=tex}
+\begin{equation}
+
+\rho_k = \frac{\gamma_k}{\gamma_0} (\#eq:22)
+
+\end{equation}
+```
+Em que $\gamma_k$ é a função de autocovariância (note que há diferença associada aqui - covariância e correlação) na defasagem $k$, dada por:
+
+```{=tex}
+\begin{equation}
+
+\gamma_k = Cov(X_t, X_{t-k}) = E[(X_t - \mu)(X_{t-k} - \mu)] (\#eq:23)
+
+\end{equation}
+```
+Sendo $\gamma_0$ a variância da série. A FAC $\rho_k$ é definida no iintervalo $[-1;1]$.
+
+Mas qual seria sua utilidade? O que discutiremos inicialmente seria o seu papel da FAC na Metodologia de Box-Jenkins-Reinsel. A metodologia utiliza a FAC principalmente para:
+
+**Identificar a presença de padrões na série temporal**.
+
+**Determinar a ordem** $q$ dos modelos de Médias Móveis (MA).
+
+**Diagnosticar se os resíduos de um modelo ajustado são ruído branco**.
+
+Tendo isso em vista, utilizamos a FAC, em especial sua interpretação gráfica.
+
+De forma geral:
+
+i)  Identificar componentes sazonais ou não sazonais.
+
+ii) Fazer a distinção entre os processos $AR(p)$; $MA(q)$ e $ARMA(p,q)$
+
+$\quad$ a) Para $MA(q)$: a FAC apresenta cortes abruptos após $q$.
+
+$\quad$ b) Para $AR(p)$: a FAC decai gradualmente (quase que de forma exponencial).
+
+$\quad$ c) Para $ARMA(p,q)$: a FAC apresenta um padrão misto.
+
+Portanto, dentro desse contexto, podemos ter alguns exemplos associados à nossa FAC.
+
+i)  FAC para um processo $MA(1)$: Para um modelo $MA(1)$ tal que $y_t=\theta_1\varepsilon_{t-1}+\varepsilon_t$
+
+```{=tex}
+\begin{equation}
+
+\rho_0 = 1, \quad \rho_1 = \frac{\theta_1}{1 + \theta_1^2}, \quad \rho_k = 0 \text{ para } k > 1 (\#eq:24)
+
+\end{equation}
+```
+ii) FAC para um processo $AR(1)$: Para um modelo $AR(1)$ tal que $y_t=\phi_1y_{t-1}+\varepsilon$, considerando aqui $|\phi|<1$
+
+```{=tex}
+\begin{equation}
+
+
+\rho_k = \phi_1^k, \quad k = 0, 1, 2, \dots (\#eq:25)
+
+\end{equation}
+```
+É possível observar exemplos muito interessantes abaixo, em relação à como se comporta a FAC para tipos diversos de processos. Diga-se de passagem que muitos das séries econômicas estarão dentro do contexto de processos $MA(1)$, $MA(2)$, $AR(1)$ e $AR(2)$.
+
+```{r}
+#| label: chunk-07
+#| fig-cap: ""
+par(mfrow = c(2, 2)) # Configuração para exibir 4 gráficos
+
+# Simulando um processo MA(1) com theta = 0.6
+
+ma1.sim <- arima.sim(n = 200, model = list(ma = 0.6))
+
+# Calculando a FAC
+acf(ma1.sim, main = "Função de Autocorrelação - Processo MA(1)")
+
+# Simulando um processo AR(1) com phi = 0.8
+ar1.sim <- arima.sim(n = 200, model = list(ar = 0.8))
+
+# Calculando a FAC
+acf(ar1.sim, main = "Função de Autocorrelação - Processo AR(1)")
+
+# Simulando um processo MA(2) com theta_1 = 0.6 e theta_2 = -0.8
+ma2.sim <- arima.sim(n = 200, model = list(ma = c(0,6,-0.8)))
+
+# Calculando a FAC
+acf(ma2.sim, main = "Função de Autocorrelação - Processo MA(2)")
+
+# Simulando um processo AR(2) com phi_1 = 0.4 e phi_2 = -0,3
+ar2.sim <- arima.sim(n = 200, model = list(ar = c(0.4, -0.3)))
+
+# Calculando a FAC
+acf(ar2.sim, main = "Função de Autocorrelação - Processo AR(2)")
+
+```
+
+Observe como os gráficos das Funções de Autocorrelação das séries se comportam. Esperamos muitas vezes que:
+
+**i) Para** $MA(1)$, o gráfico apresenta autocorrelação significativa até $k=1$, com corte abrupto em $k>1$.
+
+**ii) Para** $MA(2)$, o gráfico apresenta autocorrelação significativa até $k=2$, com corte abrupto em $k>2$
+
+**iii) Para** $AR(1)$, o gráfico exibe uma autocorrelação que decai exponencialmente.
+
+**iv) Para** $AR(2)$, o gráfico exibe uma autocorrelação que decai exponencialmente. Cabe salientar que pode ou não se alternar os valores no gráfico.
+
+### Função de Autocorrelação Parcial
+
+A Função de Autocorrelação Parcial (PACF, do inglês Partial Autocorrelation Function) mede a correlação direta entre uma variável em um momento no tempo $t$ em relação à mesma variável no tempo $t-k$. No entanto, diferentemente da nossa FAC, a PACF busca eliminar os efeitos intermediários das observações entre eles. De forma resumida: diferentemente da autocorrelação simples, que inclui todas as relações indiretas, a PACF foca nas correlações "limpas", isoladas.
+
+Porém, para que serve a PACF ou FACP? Servirá basicamente para a identificação da ordem de modelos $AR(p)$. Como vimos na seção anterior, a FAC funciona muito bem para a identificação de um processo $MA(q)$, porém não apresenta uma boa funcionalidade para a $AR(p)$ (tendo em vista que seu resultado acaba por gerar uma representação gráfica com um decaimento exponecial, não importa a ordem do processo $AR$). Assim sendo, a PACF é crucial para identificar o número de defasagens relevantes em um modelo autorregressivo. Isso se deve ao fato de que, em um processo $AR$ puro de ordem $p$, a PACF será significativa até a defasagem $p$ e praticamente nula nas defasagens subsequentes.
+
+Como veremos na seção seguinte (\[Identificação\]), ambas as ferramentas FAC e FACP devem ser funcionais no sentido de identificação dos modelos associados à séries temporáis univariadas.
+
+Cabe salientar ainda que a FACP é utilizada como uma ferramente de diagnóstico de Modelos, para análise de resíduos propriamente dito. Após o ajuste de um modelo de séries temporais, a PACF ajuda a verificar a presença de autocorrelações residuais, indicando se o modelo é adequado.
+
+Mas e como se obtêm a PACF? Quais são os mecanismos associados à sua obtenção? Podemos recorrer à dois métodos bem estabelecidos:
+
+**i) Usando Equações de Yule-Walker: Este método resolve diretamente as equações de Yule-Walker para obter os coeficientes autorregressivos parciais até uma determinada defasagem** $k$.
+
+vamos retormar um pouco a definição de um processo $AR(p)$ como sendo:
+
+```{=tex}
+\begin{equation}
+
+y_t = \phi_1 y_{t-1} + \phi_2 y_{t-2} + \ldots + \phi_p y_{t-p} + \epsilon_t (\#eq:26)
+
+\end{equation}
+```
+Em que $\phi_i$ são os coeficientes autorregressivos, e $\varepsilon$ o ruído branco.
+
+Uma vez que conseguimos escrever às autocorrelações como sendo $\rho_k = \text{Corr}(y_t, y_{t-k})$, podemos representar todo o conjunto de equações relacionam as autocorrelações por meio de $\rho_k = \sum_{j=1}^p \phi_j \rho_{k-j}, \quad \text{para } k \geq 1$. Note que a expressão anterior garante a existência de $p$ equações (tendo em vista o processo $AR$).
+
+Dessa forma, se resolvermos essa equação de maneira tal que pudessemos obter os valores de $\phi_j$, para as $j$ defasagens, garantiriamos os valores para a FACP. Note que esse conjunto de equções é exatamente as equações de Yule-Walker.
+
+**ii) Método Recursivo (Duração por Regressões Sucessivas)**:
+
+i)  Primeiramente, realiza-se uma regressão da variável em $t$ contra suas primeiras $t-k+1$ defasagens (ou seja, $y_{t-1}$, $y_{t-2}$,..., $y_{t-k+1}$), obtendo os resíduos $e$. Esses resíduos capturam a parte de $y_t$ que não está correlacionada com as defasagens $k−1$.
+
+ii) Regressamos $y_{t-k}$ sobre as mesmas $k-1$ defasagens ($y_{t-1}$, $y_{t-2}$,..., $y_{t-k+1}$) e obtemos $e{t-k}$ resíduos.Estes resíduos capturam a parte de $y_{t-k}$ que também é independente das defasagens $k−1$.
+
+iii) Finalmente calculamos a PACF para a defasagem $k$, em que se trata da correlação simples entre os resíduos $e_t$ e $e_{t-k}$, ou seja, $PACF_k=Corr(e_t;e_{t-k})$
+
+Este método é iterativo e direto, permitindo calcular cada valor de $PACF_k$ separadamente.
+
+Existem outras formas de obtenção da FACP, como por exemplo o algoritmo Durbin-Levinson, mas para o contexto aqui apresentado, as duas abordagens já se fazer úteis. E em relação à representação gráfica, a PACF é frequentemente apresentada como um gráfico de barras, indicando os coeficientes para diferentes defasagens. Valores significativos (fora das bandas de confiança) sugerem defasagens importantes para o modelo.
+
+### Identificação dos modelos
+
+A identificação de modelos é uma etapa crucial na análise de séries temporais. Consiste em determinar a estrutura mais adequada para representar e posteiormente estimar o processo atrelado à série observada, orientando o ajuste e a validação do modelo. Nesta seção, discutiremos os tópicos: Funções de Autocorrelação (FAC), Autocorrelação Parcial (FACP) e o teste de Ljung-Box; os Critérios de Informação; e finalmente a identificação de Modelos AR, MA e ARMA propriamente dita.
+
+#### Funções de Autocorrelação (FAC) e Autocorrelação Parcial (FACP)
+
+Como verificamos nas seções anteriores, a mede a dependência linear entre a série e suas próprias defasagens. Para uma série $y_t$, a autocorrelação na defasagem $k$ é dada por:
+
+```{=tex}
+\begin{equation}
+
+\rho_k = \frac{\text{Cov}(y_t, y_{t-k})}{\sqrt{\text{Var}(y_t) \cdot \text{Var}(y_{t-k})}} (\#eq:27)
+
+\end{equation}
+```
+Graficamente, a FAC indica como a série "lembra" valores passados.
+
+#### Função de Autocorrelação Parcial (FACP)
+
+A FACP mede a correlação direta entre $y_t$ e $y{t-k}$, eliminando os efeitos das defasagens intermediárias. Matematicamente, a FACP é o coeficiente $\phi_k$ no modelo autorregressivo $AR(k)$. O cálculo recursivo das FACP utiliza as equações de Yule-Walker, como discutido anteriormente:
+
+```{=tex}
+\begin{equation}
+
+\phi_{kk} = \frac{\rho_k - \sum_{j=1}^{k-1} \phi_{k-1,j} \rho_{k-j}}{1 - \sum_{j=1}^{k-1} \phi_{k-1,j} \rho_j} (\#eq:28)
+
+\end{equation}
+```
+#### Teste de Ljung-Box
+
+O teste de Ljung-Box avalia se as autocorrelações (incluindo as parciais) de uma série diferem significativamente de zero até uma determinada defasagem $m$. A estatística do teste é dada por:
+
+```{=tex}
+\begin{equation}
+
+Q = n(n+2) \sum_{k=1}^m \frac{\rho_k^2}{n-k} (\#eq:29)
+
+\end{equation}
+```
+onde $n$ é o tamanho da amostra, $\rho_k$ é a autocorrelação na defasagem $k$, e $m$ é o número de defasagens consideradas. Sob a hipótese nula de independência,$Q$ segue uma distribuição qui-quadrado com $m$ graus de liberdade.
+
+#### Critérios de Informação
+
+Para comparar modelos ajustados, utilizamos critérios de informação, como o Critério de Informação de Akaike (AIC) e o Critério de Informação Bayesiano (BIC). Esses critérios penalizam a complexidade do modelo para evitar o superajuste.
+
+**AIC**:
+
+```{=tex}
+\begin{equation}
+
+\text{AIC} = -2 \log(L) + 2k (\#eq:30)
+
+\end{equation}
+```
+onde $L$ é a função de verossimilhança do modelo e $k$ é o número de parâmetros estimados.
+
+**BIC**:
+
+```{=tex}
+\begin{equation}
+
+\text{BIC} = -2 \log(L) + k \log(n) (\#eq:31)
+
+\end{equation}
+```
+onde $n$ é o tamanho da amostra.
+
+Notar que menores valores de AIC ou BIC indicam modelos preferíveis.
+
+#### Identificação de Modelos AR, MA e ARMA
+
+Com base nos padrões observados nas funções FAC e FACP, podemos identificar o tipo de modelo apropriado. A tabela a seguir resume os critérios:
+
+```{r}
+#| label: chunk-08
+# Código para incluir a tabela no R Markdown
+library(knitr)
+library(kableExtra)
+
+tabela_modelos <- data.frame(
+  Modelo = c("AR(p)", "MA(q)", "ARMA(p, q)"),
+  FAC = c("Decai", "Truncada na defasagem q", "Decai se j > q"),
+  FACP = c("Truncada na defasagem p", "Decai", "Decai se j > p")
+)
+
+kable(tabela_modelos, format = "html", align = "c", caption = "Critérios de Identificação de Modelos") %>%
+  kable_styling(bootstrap_options = c("striped", "hover", "condensed"), full_width = F)
+```
+
+Portanto, a identificação de modelos é baseada na análise das funções de autocorrelação, no uso de critérios de informação e no teste de independência. A escolha do modelo mais adequado deve equilibrar simplicidade e ajuste aos dados, garantindo uma boa capacidade preditiva.
+
+#### Exemplos de modelos simulados
+
+Para ilustrar os padrões das funções FAC e FACP, simulamos séries temporais com diferentes estruturas autorregressivas e médias móveis. Usamos a função arima.sim do R para gerar os dados.
+
+##### Exemplo 1: Modelo AR(2)
+
+O modelo autorregressivo de ordem 2, $AR(2)$ é dado por:
+
+```{=tex}
+\begin{equation}
+
+y_t = \phi_1 y_{t-1} + \phi_2 y_{t-2} + \varepsilon_t (\#eq:32)
+
+\end{equation}
+```
+onde $\phi_1=0,7$ e $\phi_1=-0,3$, e $\varepsilon_t$ é o ruido branco. Nesse contexto teriamos:
+
+```{r}
+#| label: chunk-09
+#| fig-cap: ""
+# Simulação do modelo AR(2)
+set.seed(123)
+ar2_sim <- arima.sim(model = list(ar = c(0.7, -0.3)), n = 200)
+
+# Gráfico da série
+plot.ts(ar2_sim, main = "Série Simulada: Modelo AR(2)", ylab = "Valores", col = "blue")
+
+# FAC e FACP
+acf(ar2_sim, main = "FAC do Modelo AR(2)")
+pacf(ar2_sim, main = "FACP do Modelo AR(2)")
+```
+
+Mas como podemos interpretar?
+
+*A FAC decai exponencialmente, indicando um modelo autorregressivo*. *A FACP apresenta truncamento na defasagem 2, consistente com* $AR(2)$.
+
+##### Exemplo 2: Modelo MA(1)
+
+O modelo de médias móveis de ordem 1, $MA(1)$ é dado por:
+
+```{=tex}
+\begin{equation}
+
+y_t = \varepsilon_t + \theta_1 \varepsilon_{t-1}  (\#eq:33)
+
+\end{equation}
+```
+onde $\theta_1=0,6$, e $\varepsilon_t$ é o ruído branco.
+
+```{r}
+#| label: chunk-10
+#| fig-cap: ""
+# Simulação do modelo MA(1)
+set.seed(123)
+ma1_sim <- arima.sim(model = list(ma = 0.6), n = 200)
+
+# Gráfico da série
+plot.ts(ma1_sim, main = "Série Simulada: Modelo MA(1)", ylab = "Valores", col = "green")
+
+# FAC e FACP
+acf(ma1_sim, main = "FAC do Modelo MA(1)")
+pacf(ma1_sim, main = "FACP do Modelo MA(1)")
+```
+
+E qual é a interpretação?
+
+*A FAC apresenta truncamento na defasagem 1, indicando um modelo de médias móveis*. *A FACP decai exponencialmente, complementando a identificação*.
+
+##### Exemplo 3: Modelo ARMA(1,1)
+
+O modelo misto $ARMA(1,1)$ combina componentes autorregressivas e de médias móveis:
+
+```{=tex}
+\begin{equation}
+
+y_t = \phi_1 y_{t-1} + \varepsilon_t + \theta_1 \varepsilon_{t-1} (\#eq:34)
+
+\end{equation}
+```
+onde $\phi_1=0,5$, $\theta_1=0,4$ e $\varepsilon_t$ é o ruído branco.
+
+```{r}
+#| label: chunk-11
+#| fig-cap: ""
+# Simulação do modelo ARMA(1,1)
+set.seed(123)
+arma11_sim <- arima.sim(model = list(ar = 0.5, ma = -0.4), n = 200)
+
+# Gráfico da série
+plot.ts(arma11_sim, main = "Série Simulada: Modelo ARMA(1,1)", ylab = "Valores", col = "red")
+
+# FAC e FACP
+acf(arma11_sim, main = "FAC do Modelo ARMA(1,1)")
+pacf(arma11_sim, main = "FACP do Modelo ARMA(1,1)")
+```
+
+Notar que:
+
+*Tanto a FAC quanto a FACP apresentam decaimento exponencial após as defasagens iniciais, sugerindo um modelo misto*.
+
+##### Comparação com Critérios de Informação
+
+A identificação inicial é complementada pelo ajuste de diferentes modelos e comparação dos valores de AIC e BIC:
+
+```{r}
+#| label: chunk-12
+#| tbl-cap: ""
+# Ajuste de modelos
+fit_ar2 <- arima(ar2_sim, order = c(2, 0, 0))
+fit_ma1 <- arima(ma1_sim, order = c(0, 0, 1))
+fit_arma11 <- arima(arma11_sim, order = c(1, 0, 1))
+
+# Comparação de critérios
+aic_values <- c(AIC(fit_ar2), AIC(fit_ma1), AIC(fit_arma11))
+bic_values <- c(BIC(fit_ar2), BIC(fit_ma1), BIC(fit_arma11))
+modelos <- c("AR(2)", "MA(1)", "ARMA(1,1)")
+
+data.frame(Modelo = modelos, AIC = aic_values, BIC = bic_values)
+```
+
+O modelo com menor AIC e BIC é preferido, garantindo equilíbrio entre ajuste e simplicidade.
+
+Esses exemplos simulados ilustram os padrões característicos das funções FAC e FACP para diferentes tipos de modelos. Essa análise é crucial para a escolha inicial da estrutura do modelo, que pode ser refinada com dados reais, como serão apresentados nas seções seguintes. Mas primeiro precisamos definir alguns elementos, mesmo de forma breve, associados à estimações.
+
+### Estimações
+
+A estimação dos parâmetros dos modelos autorregressivos (AR), de médias móveis (MA) e mistos (ARMA) pode ser realizada por dois métodos principais: **estimação condicional e estimação exata**.
+
+**i) Estimação Condicional**: A estimação condicional utiliza a função de verossimilhança condicional, que supõe que as observações iniciais da série são conhecidas ou podem ser ignoradas. Esse método é computacionalmente mais simples e amplamente utilizado na prática.
+
+A título de exeplo, podemos considerar um modelo $AR(p)$, tal que : $X_t = \phi_1 X_{t-1} + \phi_2 X_{t-2} + \ldots + \phi_p X_{t-p} + \epsilon_t$, a função de verossimilhança condicional é dada por:
+
+```{=tex}
+\begin{equation}
+
+L_c(\phi_1, \phi_2, \ldots, \phi_p | Y_1, \ldots, Y_T) = \prod_{t=p+1}^T \frac{1}{\sqrt{2\pi\sigma^2}} \exp\left(-\frac{\varepsilon_t^2}{2\sigma^2}\right) (\#eq:35)
+
+\end{equation}
+```
+em que $\varepsilon_t=y_t-\sum_{i=1}^{p}{\phi_iy_{t-i}}$. Cabe a ressalva que outros tipos de processos, como os $MA(q)$, necessitam de tratamento específico (como processos iterativos). Para maiores detalhes, consultar Enders (2012) ou Hamilton (1994).
+
+**ii) Estimação Exata**: A estimação exata considera a verossimilhança completa, levando em conta as condições iniciais da série. Este método maximiza a função de verossimilhança completa:
+
+```{=tex}
+\begin{equation}
+
+LL_e(\phi, \theta | X) = \prod_{t=1}^T f(X_t | X_{t-1}, \ldots, X_1; \phi, \theta) (\#eq:36)
+
+\end{equation}
+```
+onde $f(Y_t)$ é a densidade condicional baseada em $\phi$ e $\theta$. A estimação exata é mais precisa, mas computacionalmente mais intensiva.
+
+No R, ambas as abordagens são implementadas na função arima().
+
+```{r}
+#| label: chunk-13
+# Ajuste de modelo ARMA(1,1) com estimação exata
+set.seed(123)
+arma_sim <- arima.sim(model = list(ar = 0.5, ma = -0.3), n = 200)
+
+fit_cond <- arima(arma_sim, order = c(1, 0, 1), method = "CSS")  # Estimação condicional
+fit_exato <- arima(arma_sim, order = c(1, 0, 1), method = "ML") # Estimação exata
+
+summary(fit_cond)
+summary(fit_exato)
+```
+
+### Inferência
+
+A inferência dos parâmetros estimados em modelos de séries temporais assume, geralmente, que os erros seguem uma distribuição normal com média zero e variância constante (ou seja, a premissa básica de ruídos brancos). Nesse contexto, de forma resumida, assumimos que os estimadores dos parâmetros $\phi$ e $\theta$ são consistentes e assintoticamente normais, assim como a matriz de variância-covariância dos estimadores pode ser obtida como o inverso da matriz de informação de Fisher. Esses elementos garantem, de forma assintótica, que os parâmetros estimados são não viesados, e de mínima variância (mas notem que isso se deve diretamente pelos pressupostos associados ao ruído branco).
+
+### Diagnóstico do Resíduo
+
+Após o ajuste de um modelo de séries temporais, os resíduos devem ser avaliados para verificar se atendem às suposições de ruído branco: independência, homocedasticidade e distribuição normal. O diagnóstico dos resíduos é essencial para validar o modelo ajustado e garantir a qualidade das inferências.
+
+#### Testes de normalidade
+
+A suposição de que os resíduos seguem uma distribuição normal é fundamental em muitos modelos econométricos e estatísticos, pois facilita a construção de intervalos de confiança e testes de hipóteses. Lembrando que a não normalidade dos resíduos ainda permite a inferência, no entanto aumenta significativamente a dificuldade da mesma. A normalidade ainda garante a utilização de métodos baseados na máxima verossimilhança atrelada aos processos. Nesse sentido é necessário fazermos uso de diversos testes para verificarmos a hipótese de normalidade dos resídos.
+
+**i) Teste de Jarque-Bera O teste de Jarque-Bera (JB)** é amplamente utilizado por sua simplicidade. Ele avalia a normalidade com base na assimetria ($S$) e na curtose ($K$) dos resíduos:
+
+```{=tex}
+\begin{equation}
+
+JB = \frac{n}{6} \left( S^2 + \frac{(K - 3)^2}{4} \right) (\#eq:37)
+
+\end{equation}
+```
+onde $n$ é o tamanho da amostra. Sob a hipótese nula ($H_0: normalidade$), $JB \sim \chi^2(2)$.
+
+**ii) Teste de Anderson-Darling O teste de Anderson-Darling (AD)** é uma versão robusta do teste de Kolmogorov-Smirnov, ajustado para detectar desvios em ambas as extremidades da distribuição. A estatística do teste é:
+
+```{=tex}
+\begin{equation}
+
+A^2 = -n - \frac{1}{n} \sum_{i=1}^n \left[ (2i-1) \ln F(y_i) + (2n+1-2i) \ln(1-F(y_i)) \right] (\#eq:38)
+
+\end{equation}
+```
+onde $F(y_i)$ é a função de distribuição acumulada teórica sob a hipótese de normalidade. Valores maiores de $A^2$ indicam maior desvio da normalidade.
+
+**iii) Teste de Shapiro-Wilk** busca verificar se os resíduos têm distribuição normal com base em uma estatística $W$, que mede o desvio em relação à normalidade perfeita:
+
+```{=tex}
+\begin{equation}
+
+W = \frac{\left( \sum_{i=1}^n a_i X_{(i)} \right)^2}{\sum_{i=1}^n (X_i - \bar{X})^2} (\#eq:39)
+
+\end{equation}
+```
+onde $\alpha_i$ são pesos baseados na variância da amostra ordenada.
+
+**iv) Teste de Kolmogorov-Smirnov** avalia se os resíduos seguem uma distribuição normal comparando a função de distribuição empírica $F_n(y)$ com a distribuição acumulada teórica $F(x)$:
+
+```{=tex}
+\begin{equation}
+
+D = \sup_x |F_n(x) - F(x)| (\#eq:40)
+
+\end{equation}
+```
+Vamos verificar alguns exemplos no R:
+
+```{r}
+#| label: chunk-14
+library(nortest)  # Para Anderson-Darling
+library(tseries)  # Para Jarque-Bera
+
+# Dados simulados de resíduos
+set.seed(123)
+residuos <- rnorm(200)
+
+# Testes de normalidade
+ad.test(residuos)          # Teste de Anderson-Darling
+jarque.bera.test(residuos) # Teste de Jarque-Bera
+shapiro.test(residuos)     # Teste de Shapiro-Wilk
+ks.test(residuos, "pnorm", mean(residuos), sd(residuos)) # Kolmogorov-Smirnov
+# Gráficos para Complementar
+# Histograma: Visualização da forma dos resíduos.
+# Gráfico Q-Q: Compara os quantis observados com os esperados sob a normalidade.
+hist(residuos, breaks = 20, col = "blue", main = "Histograma dos Resíduos")
+qqnorm(residuos); qqline(residuos, col = "red")
+```
+
+#### Teste de autocorrelação dos resíduos (LM ou Breusch e Godfrey)
+
+A autocorrelação dos resíduos pode indicar especificações inadequadas do modelo, como omissão de variáveis relevantes ou estrutura incorreta. Dessa forma recorremos ao teste de Breusch-Godfrey (ou conhecido também como teste de Verossimilhança - LM). Em termos de especificação do teste Breusch-Godfrey, o mesmo verifica a hipótese nula de ausência de autocorrelação:
+
+```{=tex}
+\begin{equation}
+
+H_0: \rho_1 = \rho_2 = \ldots = \rho_p = 0 (\#eq:41)
+
+\end{equation}
+```
+A estatística (LM) baseia-se na regressão auxiliar dos resíduos $\varepsilon_t$ contra suas defasagens $\varepsilon_{t-1}$, $\varepsilon_{t-2}$, $\cdots$, $\varepsilon_{t-p}$, bem como as variáveis independentes do modelo original. Isso é possível observar da seguinte maneira:
+
+*i) Ajuste o modelo original e calcule os resíduos* $\varepsilon_t$.
+
+*ii) Realize uma regressão auxiliar, onde*:
+
+```{=tex}
+\begin{equation}
+
+\hat{\epsilon}_t = \alpha_0 + \alpha_1 \hat{\epsilon}_{t-1} + \alpha_2 \hat{\epsilon}_{t-2} + \ldots + \alpha_p \hat{\epsilon}_{t-p} + \beta_1 X_{t-1} + \ldots + \beta_k X_{t-k} + u_t (\#eq:42)
+
+\end{equation}
+```
+com $y_{t-i}$ sendo as variáveis explicativas do modelo original.
+
+*iii) Obtenha o coeficiente de determinação* $R^2$ da regressão auxiliar.
+
+*iv) Calcule a estatística LM*:
+
+```{=tex}
+\begin{equation}
+
+LM = n \cdot R^2 (\#eq:43)
+
+\end{equation}
+```
+onde $n$ é o tamanho da amostra.Compare $LM$ com o valor crítico da distribuição qui-quadrado com $p$ graus de liberdade.
+
+Podemos visualizar o seguinte exemplo:
+
+```{r}
+#| label: chunk-15
+library(lmtest)
+
+# Gerar dados simulados
+set.seed(123)
+n <- 100  # Número de observações
+x1 <- rnorm(n, mean = 50, sd = 10)  # Variável independente 1
+x2 <- rnorm(n, mean = 30, sd = 5)   # Variável independente 2
+erro <- arima.sim(model = list(ar = 0.5), n = n)  # Erro com autocorrelação
+y <- 5 + 0.8 * x1 - 0.3 * x2 + erro  # Variável dependente com relação linear
+
+# Criar data frame
+dados <- data.frame(y, x1, x2)
+
+# Ajustar modelo de regressão linear
+modelo <- lm(y ~ x1 + x2, data = dados)
+
+# Teste de Breusch-Godfrey para autocorrelação até a ordem 4
+library(lmtest)
+bgtest(modelo, order = 4)
+```
+
+Interpretação:
+
+$p$-Valor alto ($>0,05$): Não rejeitamos $H_0$, ou seja, não há evidência de autocorrelação nos resíduos.
+
+$p$-Valor baixo ($\leq 0,05$): Rejeitamos $H_0$, ou seja, os resíduos apresentam autocorrelação.
+
+#### Teste ARCH-LM (Heterocedasticia condicional)
+
+O teste ARCH-LM verifica a presença de heterocedasticidade condicional nos resíduos, onde a variância do erro varia ao longo do tempo de maneira dependente das observações passadas. Isso é comum em séries financeiras e pode indicar a necessidade de modelos ARCH ou GARCH.
+
+Nesse sentido, as hipóteses associadas ao teste são:
+
+$H_0$: Não há heterocedasticidade condicional, ou seja, $Var(\varepsilon_t)=\sigma^2$.
+
+$H_1$: Existe heterocedasticidade condicional, ou seja, $Var(\varepsilon_t)=\sigma^2_t$ (depende do tempo $t$).
+
+Como realizamos o teste:
+
+**i) Ajuste o modelo original e calcule os resíduos** $\epsilon_t$.
+
+**ii) Eleve os resíduos ao quadrado (**$\epsilon_t^2$)
+
+**iii) Realize uma regressão auxiliar**:
+
+```{=tex}
+\begin{equation}
+
+\hat{\epsilon}_t^2 = \alpha_0 + \alpha_1 \hat{\epsilon}_{t-1}^2 + \alpha_2 \hat{\epsilon}_{t-2}^2 + \ldots + \alpha_q \hat{\epsilon}_{t-q}^2 + u_t (\#eq:44)
+
+\end{equation}
+```
+**iv) Obtenha** $R^2$ e calcule a estatística $LM = n \cdot R^2$ e compare $LM$ com a distribuição $\chi^2(q)$.
+
+Podemos observar os seguintes exemplos:
+
+```{r}
+#| label: chunk-16
+library(FinTS)
+
+# Teste ARCH-LM com 5 defasagens
+ArchTest(residuos, lags = 5)
+```
+
+Interpretação:
+
+$p$-Valor alto ($>0,05$): Não rejeitamos $H_0$, ou seja, não há evidência de heterocedasticidade condicional.
+
+$p$-Valor baixo ($\leq 0,05$): Rejeitamos $H_0$, ou seja, os resíduos apresentam heterocedasticidade condicional.
+
+#### Teste RESET
+
+O teste RESET (Regression Specification Error Test) avalia a especificação funcional de um modelo, verificando se há variáveis omitidas; e se a relação entre as variáveis independentes e a dependente foi incorretamente especificada (não linearidade). Cabe salientar que não é aplicado para casos de modelos de séries temporais univariadas.
+
+Nesse sentido, as hipóteses atreladas ao teste são:
+
+$H_0$: O modelo está corretamente especificado.
+
+$H_1$: O modelo apresenta problemas de especificação funcional.
+
+Para realizar o teste, devemos:
+
+**i) Ajuste o modelo original e obtenha os valores ajustados (**$\hat{Y}_t$).
+
+**ii) Estenda o modelo incluindo termos não lineares (**$\hat{Y}^2_t$, $\hat{Y}^3_t$, $\cdots$):
+
+```{=tex}
+\begin{equation}
+
+Y_t = \beta_0 + \beta_1 X_1 + \ldots + \beta_k X_k + \gamma_1 \hat{Y}_t^2 + \gamma_2 \hat{Y}_t^3 + \ldots + u_t (\#eq:45)
+
+\end{equation}
+```
+**iii) Realize um teste F para avaliar a significância conjunta dos coeficientes** $\gamma_i$: $F = \frac{(R^2_{completo} - R^2_{restrito})/q}{(1 - R^2_{completo})/(n-k-1)}$, em que $q$ é o número de termos adicionais.
+
+Por meio dessa estatística é que podemos verificar a relevância do teste. Vamos observar o exemplo abaixo:
+
+```{r}
+#| label: chunk-17
+library(lmtest)
+
+# Teste RESET
+resettest(modelo, power = 2)  # Usa termos quadráticos
+```
+
+Interpretação
+
+$p$-Valor alto ($>0,05$): Não rejeitamos $H_0$, ou seja, o modelo está corretamente especificado.
+
+$p$-Valor baixo ($\leq 0,05$): Rejeitamos $H_0$, ou seja, o modelo pode estar incorretamente especificado.
+
+### Sazonalidade e Suavização
+
+Definição Séries temporais frequentemente apresentam sazonalidade, caracterizada por padrões que se repetem em intervalos fixos, como ciclos anuais, trimestrais ou mensais. A suavização é um conjunto de técnicas utilizadas para reduzir ruídos e destacar tendências e padrões sazonais, tornando a série mais interpretável.
+
+```{r}
+#| label: chunk-18
+library(readxl)
+library(tidyverse)
+library(readxl) # Para arquivos .xls e .xlsx
+library(ggplot2)
+library(patchwork)
+venda <- read_excel("Fertilizantes.xlsx")
+
+venda <- venda %>%
+  rename(Data = Data, Valor = VendaVFERTILIZ12) %>%  # Substitua os nomes reais das colunas
+  mutate(Data = as.Date(Data, format = "%m-%Y"))
+
+grafico_venda <- ggplot(venda, aes(x = Data, y = Valor)) +
+  geom_line(color = "green") +
+  labs(title = "Venda (em toneladas à nível Brasil - somente NPK) de fertilizantes intermediários entregues ao consumidor final",
+       x = "Ano",
+       y = "Toneladas") +
+  theme_minimal()
+
+grafico_venda
+
+print(grafico_venda)
+```
+
+### Média Móvel tradicional
+
+A média móvel simples (ou tradicional) é uma técnica de suavização que calcula a média de um número fixo de observações passadas. Ela é útil para remover flutuações de curto prazo e destacar tendências de longo prazo.
+
+A média móvel de ordem $k$ é definida como:
+
+```{=tex}
+\begin{equation}
+
+\bar{Y}_t = \frac{1}{k} \sum_{i=0}^{k-1} Y_{t-i} (\#eq:46)
+
+\end{equation}
+```
+Em que $k$ é o número de períodos usados na média.
+
+```{r}
+#| label: chunk-19
+#| fig-cap: ""
+# Criar uma série simulada
+set.seed(123)
+dados <- ts(rnorm(50, mean = 100, sd = 10))
+
+# Aplicar média móvel de janela 5
+media_movel <- rollmean(dados, k = 5, fill = NA)
+
+# Gráfico
+plot(dados, type = "l", col = "gray", main = "Média Móvel Simples", ylab = "Valor")
+lines(media_movel, col = "blue", lwd = 2)
+
+```
+
+### Suavização por EWMA (Exponentially Weighted Moving Average)
+
+A média móvel ponderada exponencialmente (EWMA) dá mais peso às observações mais recentes. A fórmula é:
+
+```{=tex}
+\begin{equation}
+S_t = \alpha X_t + (1 - \alpha) S_{t-1} (\#eq:47)
+\end{equation}
+```
+Sendo $\alpha$ (fator de suavização) determina o peso das observações mais recentes.
+
+```{r}
+#| label: chunk-20
+#| fig-cap: ""
+library(TTR)
+
+# Aplicar EWMA com alpha = 0.2
+ewma <- EMA(dados, n = 5)
+
+# Gráfico
+plot(dados, type = "l", col = "gray", main = "EWMA (Média Móvel Exponencial)", ylab = "Valor")
+lines(ewma, col = "red", lwd = 2)
+
+```
+
+### Holt-Winters
+
+Holt-Winters (Suavização Exponencial Tripla) Definição O método de Holt-Winters estende a suavização exponencial ao considerar tendência e sazonalidade. Ele é baseado nas equações:
+
+Nível: \begin{equation}
+L_t = \alpha \frac{Y_t}{S_{t-s}} + (1 - \alpha)(L_{t-1} + T_{t-1}) (\#eq:48)
+\end{equation}
+
+Tendência: \begin{equation}
+T_t = \beta (L_t - L_{t-1}) + (1 - \beta) T_{t-1} (\#eq:49)
+\end{equation}
+
+Sazonalidade: \begin{equation}
+S_t = \gamma \frac{X_t}{L_t} + (1 - \gamma) S_{t-s} (\#eq:50)
+\end{equation}
+
+Previsão: \begin{equation}
+\hat{Y}_{t+h} = (L_t + hT_t) S_{t+h-s} (\#eq:51)
+\end{equation}
+
+### Sazonalidade - $ARMA(p, q)(P, Q)_s$
+
+O modelo sazonal ARMA é uma extensão do ARMA tradicional para lidar com sazonalidade. Ele é representado como:
+
+```{=tex}
+\begin{equation}
+\Phi_P(B^s) \phi_p(B) Y_t = \Theta_Q(B^s) \theta_q(B) \epsilon_t (\#eq:52)
+\end{equation}
+```
+onde: $B$ é o operador defasagem;$s$ é a frequência sazonal (ex.: 12 para dados mensais);$\Phi_P(B^s)$ e $\Theta_Q(B^s)$ capturam a sazonalidade. Se os dados apresentarem padrão sazonal, a FAC e a FACP devem apresentar picos múltiplos de $s$.
+
+```{r}
+#| label: chunk-21
+library(datasets)
+library(forecast)
+
+# Carregar série de temperaturas globais (sazonalidade anual)
+data("AirPassengers")
+
+# Ajustar um modelo sazonal ARIMA(1,1,1)(1,1,1)_12
+modelo_sarima <- auto.arima(AirPassengers, seasonal = TRUE)
+# Previsão para os próximos 24 meses
+previsao_sarima <- forecast(modelo_sarima, h = 24)
+
+# Gráfico
+plot(previsao_sarima)
+
+```
+
+## Processos Não estacionários
+
+Introdução:
+
+O conceito de tendência em séries temporais é fundamental para a modelagem e previsão. Uma tendência pode ser classificada como determinística (estacionária) ou estocástica (não estacionária). A distinção entre essas formas é crucial para a escolha do modelo adequado e para a aplicação de testes de raiz unitária.
+
+### Tendência Estacionária e Estocástica
+
+Tendência Determinística: Modelada como uma função do tempo, como uma regressão linear: onde é um erro com média zero e variância constante. A remoção da tendência pode ser feita via regressão.
+
+Tendência Estocástica: Surge de processos não estacionários, como um passeio aleatório: Esse processo é não estacionário porque sua variância cresce com o tempo. A remoção da tendência requer diferenciação.
+
+```{r}
+#| label: chunk-22
+#| fig-cap: ""
+set.seed(123)
+n <- 100
+t <- 1:n
+
+# Tendência Determinística
+u <- rnorm(n, mean = 0, sd = 1)
+y_det <- 2 + 0.05 * t + u
+
+# Tendência Estocástica (Passeio Aleatório)
+v <- rnorm(n, mean = 0, sd = 1)
+y_sto <- cumsum(v)
+
+# Plotando as séries
+layout(matrix(1:2, nrow=1, ncol=2))
+plot(t, y_det, type="l", col="blue", lwd=2, main="Tendência Determinística")
+plot(t, y_sto, type="l", col="red", lwd=2, main="Tendência Estocástica")
+
+```
+
+### Passeios Aleatórios
+
+Um passeio aleatório é um tipo de processo estocástico não estacionário, onde a variável depende apenas do valor anterior e de um erro aleatório. Ele é caracterizado por uma série de variações que não têm um padrão fixo e, ao longo do tempo, a série pode se desviar indefinidamente.
+
+```{=tex}
+\begin{equation}
+y_{t}=y_{t-1}+\epsilon_{t} (\#eq:53)
+\end{equation}
+```
+A equação representa um passeio aleatório, e ele não é estacionário. Podemos testar isso observando a função de autocorrelação (FAC):
+
+```{r}
+#| label: chunk-23
+#| fig-cap: ""
+set.seed(123)
+n <- 100
+
+# Tendência Estocástica (Passeio Aleatório)
+random_walk <- cumsum(rnorm(n))
+plot(random_walk, type="l", main="Tendência Estocástica (Passeio Aleatório)")
+
+```
+
+### Removendo tendência
+
+A remoção de tendência é um procedimento para transformar uma série temporal não estacionária em estacionária, removendo a tendência determinística (como a tendência linear) ou estocástica (como o passeio aleatório). Existem duas abordagens comuns:
+
+*Diferenciação: Subtrair o valor anterior da série.*
+
+*Regressão: Ajustar um modelo de regressão para capturar a tendência e, em seguida, remover essa tendência dos dados.*
+
+```{r}
+#| label: chunk-24
+#| fig-cap: ""
+# Removendo tendência por diferenciação
+diff_serie <- diff(random_walk)
+plot(diff_serie, type="l", main="Série após Diferenciação")
+
+```
+
+### Regressão Espúria
+
+A regressão espúria ocorre quando duas séries não estacionárias (com tendência ou passeio aleatório) são usadas em uma regressão, resultando em um coeficiente de correlação que parece ser significativo, mas na realidade, a relação observada é apenas devido à tendência comum nas séries.
+
+Para evitar regressão espúria, é importante que as séries sejam estacionárias, ou que se usem técnicas como diferenciação ou modelos com cointegração (nesse contexto é que iremos trabalhar nas análises de séries temporais multivariadas).
+
+### Testes de Raiz unitária
+
+Os testes de raiz unitária são usados para verificar se uma série temporal possui uma raiz unitária, indicando que a série é não estacionária. Os testes mais comuns são:
+
+#### Dickey-Fuller
+
+Dickey-Fuller (DF) Este teste verifica se a série temporal tem uma raiz unitária, ou seja, se é não estacionária. A hipótese nula é que a série possui uma raiz unitária.
+
+#### Dickey-Fuller Aumentado e outras variações
+
+O teste de Dickey-Fuller Aumentado (ADF) é uma extensão do teste de Dickey-Fuller original, que inclui termos de defasagem da série temporal para corrigir a autocorrelação serial nos resíduos. Esse teste é amplamente utilizado para verificar a presença de raiz unitária em séries temporais, ou seja, para determinar se a série é estacionária ou não.
+
+A hipótese nula do teste ADF é que a série temporal possui uma raiz unitária (não estacionária), enquanto a hipótese alternativa é que a série é estacionária.
+
+No R, podemos realizar o teste ADF utilizando a função adf.test do pacote tseries ou a função adf do pacote bootUR. Abaixo, um exemplo de como aplicar o teste:
+
+```{r}
+#| label: chunk-25
+# Carregando os pacotes necessários
+library(tseries)
+library(bootUR)
+
+# Exemplo de aplicação do teste ADF
+adf.test(random_walk)  # Teste básico sem componentes determinísticos
+
+# Teste ADF com componente de tendência
+adf(random_walk, deterministics = "trend")
+
+# Opções para 'deterministics':
+# - "none": nenhum componente determinístico
+# - "drift": inclui uma constante (drift)
+# - "trend": inclui tendência linear e constante
+```
+
+No exemplo acima, a série random_walk é testada para a presença de raiz unitária. A opção deterministics permite especificar se a série possui componentes determinísticos, como tendência ou constante. A escolha correta depende das características da série temporal que está sendo analisada.
+
+Ao realizar o teste ADF, o resultado inclui uma estatística de teste e valores críticos. Se a estatística de teste for menor que o valor crítico (em módulo), rejeitamos a hipótese nula de raiz unitária, indicando que a série é estacionária. Caso contrário, não rejeitamos a hipótese nula, sugerindo que a série pode ser não estacionária.
+
+```{r}
+#| label: chunk-26
+# Simulando uma série temporal não estacionária (passeio aleatório)
+set.seed(123)
+random_walk <- cumsum(rnorm(100))
+
+# Teste ADF com tendência
+adf_result <- adf(random_walk, deterministics = "trend")
+print(adf_result)
+
+# Interpretação: Se o p-valor for maior que 0.05, a série é não estacionária.
+```
+
+#### Phillips-Perron
+
+O teste Phillips-Perron é semelhante ao ADF, mas ajusta os erros padrão para lidar com a heterocedasticidade.
+
+#### KPSS
+
+Ao contrário do teste Dickey-Fuller, o teste KPSS testa a hipótese nula de que a série é estacionária em torno de uma média (hipótese alternativa: a série possui uma raiz unitária).
+
+```{r}
+#| label: chunk-27
+kpss.test(random_walk)
+
+```
+
+#### ERS
+
+O teste ERS (Elliott, Rothenberg e Stock) é uma versão aprimorada do teste Dickey-Fuller, especialmente útil quando a série possui uma tendência determinística.
+
+#### NG e Perron
+
+Este teste lida com séries que podem ter uma mudança estrutural, testando a presença de uma raiz unitária considerando essas mudanças.
+
+#### Critério de Informação e Janela Ótima
+
+O Critério de Informação (AIC/BIC) é usado para selecionar o número ótimo de defasagens em testes de raiz unitária. Ele busca equilibrar o ajuste do modelo e a complexidade.
+
+Equação para AIC:
+
+```{=tex}
+\begin{equation}
+
+AIC=-2ln(L)+2k (\#eq:54)
+
+\end{equation}
+```
+onde $L$ é a log-verossimilhança do modelo e $k$ é o número de parâmetros.
+
+#### Raízes unitárias Sazonais
+
+Testes de raízes unitárias sazonais verificam se a série possui uma raiz unitária sazonal, ou seja, se a série possui um comportamento sazonal não estacionário.
+
+#### Quebra estrutural
+
+A quebra estrutural ocorre quando há mudanças significativas nas propriedades da série temporal, como a média ou a variância. Testes como o teste de Chow podem ser usados para detectar essas quebras.
+
+#### Múltiplas Raízes
+
+Algumas séries temporais podem ter mais de uma raiz unitária, o que pode indicar diferentes processos não estacionários que afetam a série.
+
+#### Decomposição de Beveridge-Nelson
+
+A decomposição de Beveridge-Nelson separa uma série temporal em um componente cíclico e um componente de tendência. Esse método é útil para modelar séries com componentes estocásticos e determinísticos.
+
+```{r}
+#| label: chunk-28
+library(forecast)
+y <- ts(rnorm(100), frequency = 12)
+decompose(y)
+
+```
+
+## Heterocedasticidade Condicional
+
+A heterocedasticidade condicional é um fenômeno comum em séries temporais econômicas e financeiras, onde a variância dos erros (ou volatilidade) não é constante ao longo do tempo, mas depende de valores passados. Em outras palavras, a dispersão dos resíduos de uma série temporal varia de acordo com eventos ou choques anteriores. Esse comportamento é frequentemente observado em dados como retornos de ativos, taxas de câmbio, índices de preços e outras variáveis econômicas.
+
+*Por que a heterocedasticidade condicional é importante em economia?*
+
+*i)Volatilidade em mercados financeiros*:
+
+Em séries de retornos de ações, a volatilidade tende a se agrupar (clustering), ou seja, períodos de alta volatilidade são seguidos por outros de alta volatilidade, e períodos de baixa volatilidade são seguidos por outros de baixa volatilidade. Esse fenômeno é conhecido como clustering de volatilidade.
+
+Exemplo: Durante crises financeiras, como a crise de 2008, a volatilidade dos retornos do mercado acionário aumentou significativamente e persistiu por um longo período.
+
+*ii) Incerteza macroeconômica*:
+
+Variáveis macroeconômicas, como taxas de inflação ou PIB, também podem apresentar heterocedasticidade condicional. Por exemplo, choques econômicos, como mudanças bruscas nas políticas monetárias, podem aumentar a incerteza e, consequentemente, a volatilidade dessas variáveis.
+
+*iii) Risco e precificação de ativos*:
+
+A volatilidade é um componente chave no cálculo do risco de ativos financeiros. Modelos como ARCH e GARCH são amplamente utilizados para estimar a volatilidade condicional, que é essencial para a precificação de derivativos, cálculo do Value at Risk (VaR) e gestão de portfólios.
+
+### Modelos GARCH
+
+O que são modelos ARCH e GARCH? Tanto o modelo ARCH (Autoregressive Conditional Heteroskedasticity) quanto o GARCH (Generalized ARCH) são utilizados para modelar a volatilidade condicional de séries temporais. A volatilidade condicional refere-se à variância dos resíduos de uma série temporal, que não é constante ao longo do tempo, mas depende de valores passados.
+
+Esses modelos são particularmente úteis em economia e finanças porque:
+
+1.  Capturam o fenômeno de clustering de volatilidade, onde períodos de alta volatilidade tendem a ser seguidos por outros períodos de alta volatilidade, e períodos de baixa volatilidade são seguidos por outros de baixa volatilidade.
+
+2.  Permitem prever a volatilidade futura, o que é essencial para o gerenciamento de risco, precificação de derivativos e tomada de decisões de investimento.
+
+#### ARCH (q)
+
+O modelo ARCH foi proposto por Robert Engle em 1982 e é a base para a modelagem de heterocedasticidade condicional. Ele modela a variância condicional ($\sigma_{t}^2$) como uma função dos quadrados dos resíduos passados ($\epsilon_{t-1}^2, \epsilon_{t-2}^2,..., \epsilon_{t-q}^2$):
+
+```{=tex}
+\begin{equation}
+
+\sigma_t^2=\alpha_0+\alpha_1\epsilon_{t-1}^2+\alpha_2\epsilon_{t-2}^2+...+\alpha_q\epsilon_{t-q}^2 (\#eq:55)
+
+\end{equation}
+```
+Em que $\alpha_0>0$ e $\alpha_i\geq0$ para $i=1, ..., q$; e $\epsilon_t$ são os resíduos da série temporal.
+
+Características do ARCH:
+
+A volatilidade no tempo $t$ depende apenas dos quadrados dos resíduos passados. É adequado para modelar séries em que a volatilidade responde apenas a choques recentes. Pode exigir um número grande de defasagens $q$ para capturar adequadamente a volatilidade, o que aumenta a complexidade do modelo.
+
+#### GARCH (p, q)
+
+O modelo GARCH foi proposto por Tim Bollerslev em 1986 como uma extensão do ARCH. Ele inclui não apenas os quadrados dos resíduos passados, mas também as variâncias condicionais passadas ($\sigma_{t-1}^2, \sigma_{t-2}^2,..., \sigma_{t-p}^2$), de tal forma que:
+
+```{=tex}
+\begin{equation}
+
+\sigma_t^2=\alpha_0+\sum_{i=1}^q{\alpha_i\epsilon_{t-i}^2}+\sum_{j=1}^2{\beta_j\sigma_{t-j}^2} (\#eq:56)
+
+\end{equation}
+```
+Sendo $\alpha_0>0$; $\alpha_i\geq0$ e $\beta_j\geq0$; e $\sum_{i=1}^q{\alpha_i}+\sum_{j=1}^p<1$ é a condição de estacionariedade.
+
+Cabe salientar que os modelos GARCH apresentam algumas características:
+
+i)  A volatilidade no tempo $t$ depende tanto dos quadrados dos resíduos passados quanto das variâncias condicionais passadas.
+
+ii) É mais parcimonioso que o ARCH, pois geralmente requer menos parâmetros para capturar a volatilidade.
+
+iii) Captura melhor a persistência da volatilidade, especialmente em séries com memória longa.
+
+```{r}
+#| label: chunk-29
+# Código para incluir a tabela no R Markdown
+library(knitr)
+library(kableExtra)
+
+tabela_ARCH_GARCH <- data.frame(
+  Característica = c("Dependência da Volatilidade", "Número de parâmetros", "Persistência da Volatilidade", "Aplicação típica"),
+  ARCH_q = c("Apenas dos quadros dos resíduos passados", "Pode exigir muitas defesagens (q)", "Captura apenas efeitos de curto prazo", "Séries com respostas rápidas a choques"),
+  GARCH_pq = c("Dos quadrados dos resíduos passados e das variâncias condicionais passadas.", "Geralmente mais parcimonioso (menos parâmetros).", "Captura efeitos de curto e longo prazo.", "Séries com persistência de volatilidade (ex.: mercados financeiros)")
+)
+
+kable(tabela_ARCH_GARCH, format = "html", align = "c", caption = "Comparação entre ARCH e GARCH", col.names = c("Característica", "ARCH(q)", "GARCH(p,q)")) %>%
+  kable_styling(bootstrap_options = c("striped", "hover", "condensed"), full_width = F)
+```
+
+Cabe ressaltar que o GARCH é muito mais utilizado do que so ARCH. Isso é em decorrência de:
+
+*i) Eficiência*: O GARCH geralmente requer menos parâmetros que o ARCH para modelar a volatilidade, o que o torna mais eficiente e menos propenso a overfitting.
+
+*ii) Persistência*: O GARCH captura melhor a persistência da volatilidade, que é comum em séries financeiras e econômicas.
+
+*iii) Flexibilidade*: O GARCH pode ser utilizado para incluir efeitos assimétricos (ex.: TGARCH, EGARCH) e outras características, como a dependência de variáveis externas.
+
+A seguir iremos utilizar alguns exemplos em R para ilustrar o que foi apresentado até agora.
+
+**Exemplo 1:**
+
+```{r}
+#| label: chunk-30
+library(rugarch)
+
+# Carregando dados de retornos do S&P 500
+data(sp500ret)
+
+# Especificando um modelo GARCH(1,1)
+spec_garch <- ugarchspec(variance.model = list(model = "sGARCH", garchOrder = c(1, 1)), mean.model = list(armaOrder = c(0, 0)))
+
+# Ajustando o modelo aos dados
+fit_garch <- ugarchfit(spec_garch, data = sp500ret)
+show(fit_garch)
+```
+
+**Exemplo 2:**
+
+```{r}
+#| label: chunk-31
+# Suponha que temos uma série temporal de retornos da soja utilizado anteriormente
+# Especificando um modelo ARCH(2) - meramente como exemplo - Não se trata do melhor #modelo
+spec_arch <- ugarchspec(variance.model = list(model = "sGARCH", garchOrder = c(2, 0)), mean.model = list(armaOrder = c(0, 0)))
+
+# Ajustando o modelo aos dados
+fit_arch <- ugarchfit(spec_arch, data = diff(log(soja$Valor)))
+show(fit_arch)
+```
+
+**Exemplo 3:**
+
+```{r}
+#| label: chunk-32
+# Suponha que temos uma série temporal de inflação (IGP-DI)
+# Especificando um modelo EGARCH(1,1)
+spec_egarch <- ugarchspec(variance.model = list(model = "eGARCH", garchOrder = c(1, 1)), mean.model = list(armaOrder = c(0, 0)))
+
+# Ajustando o modelo aos dados
+fit_egarch <- ugarchfit(spec_egarch, data = diff(log(igp_di$Valor)))
+show(fit_egarch)
+```
+
+#### GARCH-M
+
+O modelo GARCH-M (GARCH in Mean) inclui a variância condicional ($\sigma_t^2$) como um regressor na equação da média. Isso é útil quando se acredita que a volatilidade (risco) afeta diretamente o retorno esperado de um ativo. Isso que dizer que:
+
+```{=tex}
+\begin{equation}
+
+y_t=\mu+\lambda\sigma_t^2+\epsilon_t (\#eq:56)
+\end{equation}
+```
+```{=tex}
+\begin{equation}
+\sigma_t^2=\alpha_0+\alpha_1\epsilon_{t-1}^2+\beta_1\sigma_{t-1}^2 (\#eq:57)
+\end{equation}
+```
+Onde: $y_t$ é o retorno no tempo $t$; $\mu$ é a média (constante); $\lambda$ mede o impacto da volatilidade no retorno; $\epsilon_t$ é o resíduo no tempo $t$; e $\sigma_t^2$ é a variância condicional.
+
+Cabe destacar que em finanças, o GARCH-M é usado para testar a hipótese de que investidores exigem um prêmio por assumir risco adicional (volatilidade).
+
+**Exemplo 1:**
+
+```{r}
+#| label: chunk-33
+library(rugarch)
+
+# Especificação do modelo GARCH-M
+spec_garchm <- ugarchspec(variance.model = list(model = "sGARCH", garchOrder = c(1, 1)), mean.model = list(armaOrder = c(0, 0), archm = TRUE))
+
+# Ajustando o modelo aos retornos do S&P 500
+data(sp500ret)
+fit_garchm <- ugarchfit(spec_garchm, data = sp500ret)
+show(fit_garchm)
+```
+
+#### TGARCH (p, q, r)
+
+O modelo TGARCH (Threshold GARCH), também conhecido como GJR-GARCH, captura assimetrias na volatilidade. Ele permite que choques positivos e negativos tenham impactos diferentes na volatilidade.
+
+```{=tex}
+\begin{equation}
+\sigma_t^2=\alpha_0+\sum_{i=1}^q{\alpha_i+\gamma_i{I_{t-i}}}+\sum_{j=1}^p{\beta_j\sigma_{t-j}^2} (\#eq:58)
+\end{equation}
+```
+Onde: $I_{t-i}=1$ se $\epsilon_{t-i}<0$ (choque negativo), e $0$ caso contrário; $\gamma_i$ mede o efeito assimétrico de choques negativos.
+
+De forma geral, os modelos TGARCH são Úteis para modelar séries financeiras onde choques negativos (perdas) aumentam a volatilidade mais do que choques positivos (ganhos). Basicamente é a análise de quando os efeitos associados à perdas é o que realmente impacta sobre a série.
+
+```{r}
+#| label: chunk-34
+# Especificação do modelo TGARCH
+spec_tgarch <- ugarchspec(variance.model = list(model = "fGARCH", submodel = "TGARCH", garchOrder = c(1, 1)), mean.model = list(armaOrder = c(0, 0)))
+
+# Ajustando o modelo aos retornos do S&P 500
+fit_tgarch <- ugarchfit(spec_tgarch, data = sp500ret)
+show(fit_tgarch)
+```
+
+#### EGARCH (q, q, r)
+
+O modelo EGARCH (Exponential GARCH) modela o logaritmo da variância condicional, permitindo capturar assimetrias e efeitos de choques de forma mais flexível.
+
+```{=tex}
+\begin{equation}
+ln(\sigma_t^2)=\alpha_0+\sum_{i=1}^2{\alpha_i|z_{t-i}|+\gamma_iz_{t-i}}+\sum_{j=1}^2{ln(\sigma_{t-j}^2)} (\#eq:59)
+\end{equation}
+```
+Sendo $z_t=\epsilon_t/\sigma_t$ e $\gamma_i$ mede o efeito assimétrico de choques. Isso se deve pela capacidade dos modelos EGARCH controlar séries, em especial financeiras, onde choques negativos têm um impacto maior na volatilidade que choques positivos. Mas no caso dos modelos EGARCH, apresenta-se uma situação de maior flexibilidade em relação aos efeitos dos choques, quando comparados à outros modelos (flexibilidade essa associada à se os efeitos são maiores ou menores, diferentemente dos modelos TGARCH, que dizem respeito somente aos efeitos negativos).
+
+#### PGARCH (p, q)
+
+O modelo PGARCH (Power GARCH) generaliza a modelagem da volatilidade ao permitir que a potência da variância ($d$) seja estimada, em vez de fixar $d=2$ (como no GARCH tradicional).
+
+```{=tex}
+\begin{equation}
+\sigma_t^d=\alpha_0+\sum_{i=1}^q{\alpha_i(|\epsilon_{t-i}+\gamma_i\epsilon_{t-i})^2}+\sum_{j=1}^q{\beta_j\sigma_{t-j}^d} (\#eq:60)
+\end{equation}
+```
+Em que $d$ é a potência da variância, estimada a partir dos dados, e $\gamma_i$ mede o efeito assimétrico do choque.Esse tipo de modelo é útil para séries onde a volatilidade não segue uma distribuição normal e requer maior flexibilidade na modelagem.
+
+```{r}
+#| label: chunk-35
+# Especificação do modelo apARCH (equivalente ao PGARCH)
+spec_pgarch <- ugarchspec(variance.model = list(model = "fGARCH", submodel = "APARCH", garchOrder = c(1, 1)),
+                          mean.model = list(armaOrder = c(0, 0)))
+
+# Ajustando o modelo aos retornos do S&P 500
+fit_pgarch <- ugarchfit(spec_pgarch, data = sp500ret)
+show(fit_pgarch)
+```
+
+Em termos gerais, para os modelos apresentados anteriormente, temos a seguinte situação:
+
+```{r}
+#| label: chunk-36
+# Código para incluir a tabela no R Markdown
+library(knitr)
+library(kableExtra)
+
+tabela_MODELOSGARCH <- data.frame(
+  Modelo = c("GARCH-M", "TGARCH", "EGARCH", "PGARCH"),
+  Caracteristica = c("Inclui a volatilidade na equação da média", "Captura assimetrias na volatilidade", "Modela o logaritmo da volatilidade com assimetria", "Generaliza a potência da variância"),
+  Aplicacao = c("Testar prêmio por risco em retornos", "Séries com choques negativos impactantes", "Séries com efeitos assimétricos fortes", "Séries com distribuições não normais")
+)
+
+kable(tabela_MODELOSGARCH, format = "html", align = "c", caption = "Resumo dos Modelos", col.names = c("Modelo", "Característica Principal", "Aplicação Típica")) %>%
+  kable_styling(bootstrap_options = c("striped", "hover", "condensed"), full_width = F)
+```
+
+### Testes para detecção de modelos GARCH
+
+#### Teste FAC e FACP
+
+**O que são FAC e FACP?** FAC (Função de Autocorrelação): Mede a correlação entre os valores de uma série temporal e suas defasagens. É útil para identificar padrões de dependência temporal.
+
+FACP (Função de Autocorrelação Parcial): Mede a correlação entre os valores de uma série temporal e suas defasagens, após remover o efeito das defasagens intermediárias. É útil para identificar a ordem de modelos ARIMA ou GARCH.
+
+**Para que servem?** A FAC e FACP dos quadrados dos resíduos são usadas para detectar a presença de heterocedasticidade condicional. Se houver autocorrelação significativa nos quadrados dos resíduos, isso sugere que a volatilidade não é constante e que um modelo GARCH pode ser apropriado.
+
+**Interpretação:** Se a FAC dos quadrados dos resíduos mostrar autocorrelação significativa em várias defasagens, isso indica a presença de clustering de volatilidade.
+
+A FACP ajuda a identificar a ordem $q$ do modelo ARCH, mostrando quantas defasagens são relevantes.
+
+```{r}
+#| label: chunk-37
+#| fig-cap: ""
+# Carregando dados de retornos do S&P 500
+data(sp500ret)
+
+# Calculando os quadrados dos resíduos (para verificar heterocedasticidade condicional)
+residuals_sq <- sp500ret^2
+
+# Plotando FAC e FACP dos quadrados dos resíduos
+acf(residuals_sq, main = "FAC dos Quadrados dos Resíduos")
+pacf(residuals_sq, main = "FACP dos Quadrados dos Resíduos")
+```
+
+#### Teste de Ljung-Box
+
+O teste de Ljung-Box é um teste estatístico que verifica se há autocorrelação nos resíduos ou nos quadrados dos resíduos de uma série temporal. Ele é amplamente utilizado para testar a adequação de modelos, como ARIMA e GARCH.
+
+Nesse contexto, podemos considerar as seguintes hipóteses:
+
+$H_0:$ Não há autocorrelação (os resíduos são independentes). $H_1:$ Há autocorrelação.
+
+Estatística do Teste:
+
+```{=tex}
+\begin{equation}
+Q=T(T+2)\sum_{k=1}^m{{\hat{\rho}_k^2}}/{T-k} (\#eq:61)
+\end{equation}
+```
+onde: $T$ é o número de observações, $\hat{\rho}_k^2$ é a autocorrelação na defasagem $k$, e $m$ é o número de defasagens testadas. Esse teste tem como interpretação: se o p-valor for menor que o nível de significância (ex.: 0.05), rejeitamos $H_0$ e concluímos que há autocorrelação.
+
+```{r}
+#| label: chunk-38
+# Teste de Ljung-Box para os quadrados dos resíduos
+Box.test(residuals_sq, lag = 10, type = "Ljung-Box")
+```
+
+#### Teste de Multiplicador de Lagrange ou de Engle
+
+O teste de Engle, também conhecido como teste de Multiplicador de Lagrange (LM), é usado para detectar a presença de efeitos ARCH (heterocedasticidade condicional) nos resíduos de uma série temporal.
+
+Surge como hipotese as seguintes propostas:
+
+$H_0$: Não há efeitos ARCH (homocedasticidade condicional).
+
+$H_1$: Há efeitos ARCH.
+
+E o Teste tem a seguinte estatística:
+
+```{=tex}
+\begin{equation}
+TR^2~\Qui^2(q) (\#eq:62)
+\end{equation}
+```
+Em que $T$ é o número de observações; $R^2$ é o coeficiente de determinação de uma regressão dos quadrados dos resíduos sobre suas defasagens; e $q$ é o número de defasagens. Se o p-valor for menor que o nível de significância (ex.: 0.05), rejeitamos $H_0$ e concluímos que há heterocedasticidade condicional.
+
+```{r}
+#| label: chunk-39
+library(FinTS)
+
+# Carregando os dados de retornos do S&P 500
+data(sp500ret)
+
+# Teste de Engle para efeitos ARCH
+ArchTest(sp500ret$SP500RET, lags = 5)
+```
+
+#### Identificação de modelos GARCH
+
+Devemos pensar inicialmente como devemos realizar a identificação de um modelo GARCH. Para isso, a identificação envolve a escolha da ordem do modelo GARCH ($p$ e $q$) com base em critérios como FAC, FACP, AIC e BIC. É o primeiro passo na modelagem GARCH.
+
+NEsse sentido devemos seguir alguns passos:
+
+i)  Analisar a FAC e FACP dos quadrados dos resíduos para identificar padrões de autocorrelação.
+
+ii) Escolher uma ordem inicial ($p$ e $q$) com base nos padrões observados.
+
+iii) Ajustar o modelo e verificar os critérios de informação (AIC/BIC) para confirmar a escolha da ordem.
+
+```{r}
+#| label: chunk-40
+library(rugarch)
+
+# Especificação de um modelo GARCH(1,1)
+spec_garch <- ugarchspec(variance.model = list(model = "sGARCH", garchOrder = c(1, 1)), mean.model = list(armaOrder = c(0, 0)))
+
+# Ajustando o modelo
+fit_garch <- ugarchfit(spec_garch, data = sp500ret)
+show(fit_garch)
+```
+
+#### Estimação de modelos GARCH
+
+A estimação envolve o uso de métodos como máxima verossimilhança para estimar os parâmetros do modelo GARCH.A função de verossimilhança é maximizada para encontrar os valores dos parâmetros que melhor explicam os dados observados.
+
+#### Inferência em modelos GARCH
+
+A inferência envolve a avaliação da significância estatística dos parâmetros estimados e a análise dos resíduos do modelo para garantir que ele seja adequado. Devemos verificar os p-valores dos parâmetros para avaliar sua significância. Mas em geral não é tão relevante para as análises econômicas ou para previsão. Além dos parâmetros, devemos analisar os resíduos padronizados para garantir que não haja autocorrelação ou heterocedasticidade residual.
+
+```{r}
+#| label: chunk-41
+# Resíduos padronizados
+std_residuals <- residuals(fit_garch, standardize = TRUE)
+
+# Teste de Ljung-Box nos resíduos padronizados
+Box.test(std_residuals, lag = 10, type = "Ljung-Box")
+```
+
+#### Previsão em modelos GARCH
+
+A previsão em modelos GARCH envolve o uso do modelo ajustado para prever a volatilidade futura. Isso é crucial para o gerenciamento de risco e a tomada de decisões financeiras. O modelo GARCH é usado para prever a variância condicional ($\sigma_t^2$) para períodos futuros.
+
+```{r}
+#| label: chunk-42
+#| fig-cap: ""
+# Previsão da volatilidade para os próximos 10 períodos
+forecast_garch <- ugarchforecast(fit_garch, n.ahead = 10)
+show(forecast_garch)
+
+# Plotando a previsão
+plot(forecast_garch, which = 3)
+```
+
+Todo o processo pode ser resumido em uma tabela:
+
+```{r}
+#| label: chunk-43
+# Código para incluir a tabela no R Markdown
+library(knitr)
+library(kableExtra)
+
+tabela_IDENT <- data.frame(
+  Tópico = c("FAC e FACP", "Teste de Ljung-Box", "Teste de Engle", "Identificação de Modelos", "Estimação", "Inferência", "Previsão"),
+  Descrição = c("Identifica autocorrelação nos quadrados dos resíduos.", "Testa autocorrelação nos resíduos ou quadrados dos resíduos.", "Testa a presença de efeitos ARCH.", "Escolha da ordem do modelo com base em FAC, FACP, AIC/BIC.", "Estima os parâmetros do modelo GARCH.", "Avalia a significância dos parâmetros e analisa os resíduos.", "Previsão da volatilidade futura."),
+Exemplo = c("acf(residuals_sq) e pacf(residuals_sq)", 'Box.test(residuals_sq, lag = 10, type = "Ljung-Box")', "ArchTest(sp500ret, lags = 5)", 'ugarchspec(variance.model = list(model = "sGARCH", garchOrder = c(1, 1)))', 'ugarchfit(spec_garch, data = sp500ret)', 'summary(fit_garch) e Box.test(std_residuals, lag = 10, type = "Ljung-Box")', 'ugarchforecast(fit_garch, n.ahead = 10)'  )
+)
+
+kable(tabela_IDENT, format = "html", align = "c", caption = "Resumo da identificação dos modelos GARCH", col.names = c("Tópico", "Descrição", "Exemplo em R")) %>%
+  kable_styling(bootstrap_options = c("striped", "hover", "condensed"), full_width = F)
+```
+
+# Econometria de Séries Temporais Multivariadas
+
+## GMM
+
+A proposta muito bem discutida por Hansen (1982) acerca de uma forma de estimação geral considerou um processo de estimação em que se analisa suas propriedades assintóticas de um estimador não linear. Nesse contexto, foi possível estabeler um estimador em que conseguisse capturar os efeitos de expectativas racionais sem incorrer em problemas associados à estimação.
+
+O método é basicamente considerar que dado um modelo, o mesmo deverá atender um momento já pré-estabelecido (como veremos posteriormente). O autor contribui no sentido de que não se trata mais de encontrar parâmentos relativos aos primeiro ou ao terceiro momento de uma distribuição, mas sim os parâmetros de momentos decoorentes de condições econômicas. Dessa forma igualar um momento á deteminado valor nada mais é que garantir as eviências amostrais.
+
+### Introdução - Contribuição de Hansen (1982)
+
+Hansen mostrou que o GMM é uma estrutura geral que engloba diversos estimadores conhecidos como casos particulares, ou seja:
+
+**MQO (OLS)**
+
+**Mínimos Quadrados em Dois Estágios (2SLS)**
+
+**Estimadores com variáaveis instrumentais**
+
+**Estimadores robustos à heterocedasticidade, autocorrelação ou ambos**
+
+#### Caso Especial 1: GMM como um modelos estimado por MQO (modelo sem intercepto)
+
+Considere o modelo:
+
+```{=tex}
+\begin{equation}
+y_t = \beta x_t + u_t (\#eq:63)
+\end{equation}
+```
+Desde que se inicia os estudos em econometria, é estabelecido de que o erro não será correlacionado com as variáveis explicativas por meio dos pressupostos clássicos (Gauss-Markov). Dessa forma, considera-se que, em relação à momentos atrelados à $X_i$:
+
+```{=tex}
+\begin{equation}
+\mathbb{E}[x_t u_t] = 0 \Rightarrow \mathbb{E}[x_t (y_t - \beta x_t)] = 0 (\#eq:64)
+\end{equation}
+```
+Dentro do contexto da Versão amostral:
+
+```{=tex}
+\begin{equation}
+\frac{1}{n} \sum_{t=1}^n x_t(y_t - \beta x_t) = 0 \Rightarrow \hat{\beta} = \frac{\sum x_t y_t}{\sum x_t^2} (\#eq:65)
+\end{equation}
+```
+Como é possível observar, considerar o estimador por GMM ou por MQO acabem por atingir o mesmo resultados (considerando a sitaução de modelos clássicos lineares)
+
+#### Caso Especial 2: GMM como um estimador de Variáveis Instrumentais (IV)
+
+Um dos casos mais utilizados dentro do contexto da econometria, em especial quando se refere à processos econômicos é quando se faz uso de Variáveis Instrumentais (IV). Vamos considerar uma situação em que ( x_t ) é endógeno, mas existe uma variável ( z_t ) tal que:
+
+```{=tex}
+\begin{equation}
+\mathbb{E}[z_t u_t] = 0 \quad \text{e} \quad \text{Cov}(z_t, x_t) \ne 0 (\#eq:66)
+\end{equation}
+```
+Nessa situação, também conhecida como método de mínimos quadrados em dois estágios, a condição de momento passa a ser:
+
+```{=tex}
+\begin{equation}
+\mathbb{E}[z_t(y_t - \beta x_t)] = 0 (\#eq:67)
+\end{equation}
+```
+Em relação ao estimador amostral:
+
+```{=tex}
+\begin{equation}
+\hat{\beta}_{IV} = \frac{\sum z_t y_t}{\sum z_t x_t} (\#eq:68)
+\end{equation}
+```
+Nessa situação, observamos que o resultado atingem a mesma situação observada para o estimador por IV.
+
+**Exemplo em R: MQO como GMM**
+
+```{r}
+#| label: chunk-44
+library(gmm)
+set.seed(123)
+n <- 500
+x <- rnorm(n)
+beta <- 2
+u <- rnorm(n)
+y <- beta * x + u
+
+g_mqo <- function(theta, data) {
+  y <- data[,1]
+  x <- data[,2]
+  e <- y - theta[1]*x
+  return(e * x)
+}
+
+data <- cbind(y, x)
+gmm_ols <- gmm(g_mqo, x = data, t0 = c(1))
+summary(gmm_ols)
+```
+
+**Exemplo em R: GMM com Variável Instrumental**
+
+```{r}
+#| label: chunk-45
+z <- rnorm(n)
+x <- 0.5 * z + rnorm(n)
+u <- rnorm(n)
+y <- 2 * x + u
+
+g_iv <- function(theta, data) {
+  y <- data[,1]
+  x <- data[,2]
+  z <- data[,3]
+  e <- y - theta[1]*x
+  return(e * z)
+}
+
+data_iv <- cbind(y, x, z)
+gmm_iv <- gmm(g_iv, x = data_iv, t0 = c(1))
+summary(gmm_iv)
+```
+
+### GMM sob Heterocedasticidade: Avanço de Cragg (1983)
+
+Casos particulares acerca da proposta de Hansen (1982) passaram a surgir, e nesse caso houve a expansão da discussão do GMM. Uma dessas propostas é a de Cragg (1983), que demonstrou, mesmo considerando o modelo clássico de regressão linear, é possível melhorar os resultados obtidos pelo estimador por MQO em presença de **heterocedasticidade de forma desconhecida**, usando o GMM. O estimador MQO continua consistente, mas ineficiente quando os erros são heterocedásticos. O GMM surge como uma alternativa para recuperar eficiência sem a necessidade de conhecer a forma funcional da variância dos erros.
+
+#### Funcionamento do GMM sob Heterocedasticidade
+
+No contexto proposto por Cragg, exige a Especificação de Momentos, ou seja, devemos escolher momentos ( \mathbb{E}\[g(Z_t, \theta)\] = 0 ) que garantam a estimação dos parâmentros atrelados ao modelo proposto.
+
+Ao adicionar mais condições de momentos, como aquelas envolvendo produtos dos resíduos com funções dos regressores, variáveis instrumentais ou defasagens, o estimador GMM irá exigir uma matriz de ponderação $W$, tal que busque minimizar a seguinte equação:
+
+```{=tex}
+\begin{equation}
+J_n(\theta) = \bar{m}_n(\theta)' W_n \bar{m}_n(\theta) (\#eq:69)
+\end{equation}
+```
+onde ( \bar{m}\_n(\theta) ) é o vetor de momentos amostrais e ( W_n ) éa matriz peso, escolhida como o inverso consistente da matriz de variância-covariância dos momentos:
+
+```{=tex}
+\begin{equation}
+W_n = \hat{S}_n^{-1}, \quad \text{com} \quad \hat{S}_n = \frac{1}{n} \sum_{t=1}^n g(Z_t, \hat{\theta})g(Z_t, \hat{\theta})' (\#eq:70)
+\end{equation}
+```
+Mais a frente iremos discutir um pouco mais sobre essa condição. Cabe destacar que em muitas situações poderão ocorrer mais momentos que aqueles necessários para a identificação dos parâmentos do modelo. Nessa sitaução, conforme Hansen (1982), ante a existência de mais momentos do que parâmentros a serem estimados, o sistema de equações ficará sobreindentificado. A ideia é ponderar cada um dos momentos de determinada maneira e econtrar uma função quadrática que possa ser minimizada. Em outras palavras, funcionaria como a estimação de mínimos quadrados ordinários, mas, no caso dos momentos, é a matriz de covariância dos momentos que serve como ponderador, e não a matrtis de variância dos parâmetros. Momentos de maior variância deverão ser aqueles que recebem menor peso.
+
+**Características para atingir a Otimalidade**:
+
+Quando os momentos são não correlacionados entre si, a matriz ( W_n ) é diagonal, e cada elemento da diagonal é o inverso da variância do momento correspondente. Assim:
+
+Momentos com alta variância recebem menor peso;
+
+Momentos com baixa variância recebem maior peso.
+
+Se os momentos forem correlacionados, a matriz ( \hat{S}\_n ) terá elementos fora da diagonal que refletem essas covariâncias.
+
+### Especificação do GMM
+
+O Método dos Momentos Generalizado (GMM), conforme proposto por Hansen (1982), baseia-se na exploração de condições de momento que relacionam variáveis observadas a parâmetros desconhecidos do modelo. O ponto de partida consiste na formulação de uma condição de momento populacional da forma:
+
+```{=tex}
+\begin{equation}
+E\left[ g(w_t, \theta_0) \right] = 0 (\#eq:71)
+\end{equation}
+```
+Em que:
+
+( w_t ) é um vetor de variáveis aleatórias observáveis (potencialmente incluindo variáveis dependentes, explicativas, instrumentos, etc.); ( \theta\_0 \in \mathbb{R}\^k ) é o vetor verdadeiro (e desconhecido) de parâmetros do modelo; ( g: \mathbb{R}\^d \times \mathbb{R}\^k \rightarrow \mathbb{R}\^m ) é uma função vetorial, com ( m \geq k ), que define ( m ) condições de momento.
+
+A contrapartida amostral dessa condição é dada por:
+
+```{=tex}
+\begin{equation}
+g_T(w, \theta) = \frac{1}{T} \sum_{t=1}^{T} g(w_t, \theta) (\#eq:72)
+\end{equation}
+```
+onde ( g_T(w, \theta) ) representa a média amostral das condições de momento.
+
+O estimador GMM é obtido como o valor de ( \theta ) que minimiza a seguinte forma quadrática ponderada:
+
+```{=tex}
+\begin{equation}
+J_T(\theta) = g_T(w, \theta)' W_T g_T(w, \theta) (\#eq:72)
+\end{equation}
+```
+Nessa expressão, temos que ( W_T \in \mathbb{R}\^{m \times m} ) é uma matriz de ponderação simétrica e definida positiva; A escolha de ( W_T ) afeta diretamente as propriedades de eficiência do estimador, sendo a matriz identidade uma escolha comum na etapa inicial (etapa de estimação preliminar).
+
+O estimador GMM é então definido formalmente como:
+
+```{=tex}
+\begin{equation}
+\hat{\theta}_{GMM} = \arg \min_{\theta \in \Theta} J_T(\theta) (\#eq:73)
+\end{equation}
+```
+A escolha da matriz ( W_T ) ideal (isto é, ótima no sentido de eficiência assintótica) será discutida na seção posterior sobre estimação. Por ora, basta ressaltar que o papel das condições de momento é central: o conjunto de equações ( g(w_t, \theta) ) encapsula tanto a estrutura do modelo quanto as suposições econométricas (exogeneidade, não correlação, etc.) adotadas para identificar ( \theta ).
+
+### Estimação no GMM
+
+A estimação dos parâmetros por GMM é realizada pela minimização da função objetivo definida anteriormente:
+
+```{=tex}
+\begin{equation}
+J_T(\theta) = g_T(w, \theta)' W_T g_T(w, \theta) (\#eq:74)
+\end{equation}
+```
+Para obter o estimador ( \hat{\theta}\_{GMM} ), devemos resolver o seguinte problema de otimização:
+
+```{=tex}
+\begin{equation}
+\hat{\theta}_{GMM} = \arg \min_{\theta \in \Theta} J_T(\theta)
+(\#eq:75)
+\end{equation}
+```
+Sob regularidade adequada, as condições de primeira ordem (FOCs) para este problema são obtidas diferenciando ( J_T(\theta) ) em relação a ( \theta ), o que nos leva à seguinte equação de momento de ordem ( k ):
+
+```{=tex}
+\begin{equation}
+\frac{\partial J_T(\theta)}{\partial \theta} = 
+2 \left[ \frac{\partial g_T(w, \theta)}{\partial \theta'} \right]'W_T g_T(w, \theta) = 0 (\#eq:76)
+\end{equation}
+```
+Entretanto, cabe ressaltar que, em muitos casos práticos, as funções ( g(w_t, \theta) ) podem ser altamente não lineares, tornando impossível obter uma solução analítica explícita. Nesses casos, é necessário recorrer a algoritmos numéricos, como o método de Newton-Raphson ou algoritmos de otimização por gradiente, para encontrar uma solução numérica para ( \hat{\theta}\_{GMM} ). Ainda assim, deve-se tomar cuidado com possíveis mínimos locais --- a função ( J_T(\theta) ) pode não ser convexa, o que dificulta a obtenção de um mínimo global.
+
+#### A matriz de ponderação ( W_T )
+
+Um elemento essencial no processo de estimação é a escolha da matriz de ponderação ( W_T ). Quando o número de condições de momento excede o número de parâmetros (( m \> k )), o modelo é dito **sobreidentificado**, e a escolha de ( W_T ) afeta diretamente a eficiência do estimador.
+
+O resultado clássico de Hansen (1982) estabelece que a matriz de ponderação ideal é dada por:
+
+```{=tex}
+\begin{equation}
+W_T = S^{-1} (\#eq:77)
+\end{equation}
+```
+onde ( S ) é a matriz de covariância de longo prazo dos momentos:
+
+```{=tex}
+\begin{equation}
+S = \lim_{T \rightarrow \infty} \text{Var} \left( \sqrt{T} g_T(w, \theta_0) \right) (\#eq:78)
+\end{equation}
+```
+Essa matriz ( S ) incorpora tanto a heterocedasticidade quanto a autocorrelação dos momentos. O inverso dessa matriz, ( S\^{-1} ), confere menor peso aos momentos que possuem maior variância (ou menor informação), e maior peso àqueles com menor variância, aumentando a eficiência do estimador.
+
+#### Métodos de estimação
+
+Dado que a matriz ideal ( W_T = S\^{-1} ) depende do verdadeiro valor ( \theta\_0 ), que é desconhecido, são utilizados procedimentos iterativos ou por etapas para aproximar essa matriz. Três métodos principais são utilizados na prática:
+
+**Método dos Dois Estágios (Two-Step GMM)**: Esse é o método mais amplamente utilizado na prática, em que no **primeiro estágio**, escolhe-se uma matriz de ponderação inicial (tipicamente ( W_T = I_m )) e obtém-se um estimador preliminar ( \hat{\theta}\_1 ). No **segundo estágio**, estima-se a matriz ( \hat{S} ) com base nos resíduos obtidos com ( \hat{\theta}\_1 ) e define-se ( \hat{W}*T =* \hat{S}\^{-1} ). Com isso, obtém-se o estimador eficiente ( \hat{\theta}{GMM} ).
+
+**GMM Sequencial**: Neste método, o processo dos dois estágios é repetido várias vezes de forma iterativa. A cada iteração, a matriz ( W_T ) é atualizada com base na nova estimativa de ( \theta ), até que a convergência seja atingida. O procedimento melhora a eficiência em amostras finitas e tende a gerar estimativas mais robustas.
+
+**Método de Atualização Contínua (Continuously Updated GMM)**: Diferentemente dos anteriores, este método define simultaneamente ( \theta ) e ( W_T ) como função de ( \theta ). Assim, a matriz de ponderação é atualizada a cada valor de ( \theta ) dentro do processo de otimização. O estimador é definido como:
+
+```{=tex}
+\begin{equation}
+\hat{\theta}_{CUE} = \arg \min_{\theta \in \Theta} 
+g_T(w, \theta)' \hat{S}(\theta)^{-1} g_T(w, \theta) (\#eq:79)
+\end{equation}
+```
+Embora teoricamente mais eficiente, este método é computacionalmente mais custoso e sensível a problemas numéricos.
+
+Assim, o processo de estimação por GMM envolve tanto a escolha adequada das condições de momento quanto a determinação eficiente da matriz de ponderação. Essa estrutura geral fornece um arcabouço unificado e flexível para a estimação sob fracas suposições sobre o processo gerador de dados, acomodando heterocedasticidade, autocorrelação e especificações não lineares.
+
+### Propriedades do Estimador GMM
+
+O estimador de GMM, denotado por $\hat{\theta}_{GMM}$, possui propriedades assintóticas importantes, que o tornam um método robusto em presença de heterocedasticidade e autocorrelação de forma desconhecida. Dadas condições regulares sobre os momentos, os dados e a matriz de ponderação $W_T$, o estimador é:
+
+**Consistente**: Se $E[g(w_t, \theta_0)] = 0$ e $g(w_t, \theta)$ é contínua em $\theta$, então $\hat{\theta}_{GMM} \xrightarrow{p} \theta_0$.
+
+**Assintoticamente Normal**:
+
+```{=tex}
+\begin{equation}
+  \sqrt{T}(\hat{\theta}_{GMM} - \theta_0) \xrightarrow{d} \mathcal{N}(0, V_{\theta}) (\#eq:80)
+  \end{equation}
+```
+Em que
+
+```{=tex}
+\begin{equation}
+  V_{\theta} = (D'W D)^{-1} D' W S W D (D'W D)^{-1} (\#eq:81)
+  \end{equation}
+```
+com $D = \partial g_T(\theta)/\partial \theta$ e $S$ a matriz de covariância de longo prazo dos momentos.
+
+```{=tex}
+\begin{tcolorbox}[colback=gray!10, colframe=black!40, title=Nota]
+O uso da matriz ótima $W = S^{-1}$ garante a \textbf{eficiência assintótica} do estimador GMM, nos termos de Hansen (1982).
+\end{tcolorbox}
+```
+### Estimando a Autocovariância dos momentos
+
+A matriz $S$, chamada de matriz de covariância de longo prazo dos momentos, é fundamental para o cálculo do estimador eficiente de GMM. Ela pode ser expressa como:
+
+```{=tex}
+\begin{equation}
+S = \sum_{j=-\infty}^{\infty} \Gamma_j, \quad \text{com } \Gamma_j = E[g(w_t,\theta_0)g(w_{t-j},\theta_0)'] (\#eq:82)
+\end{equation}
+```
+Na prática, estima-se $S$ a partir da amostra por métodos como:
+
+**Newey-West (1987)**: Usado para lidar com autocorrelação e heterocedasticidade.
+
+**HAC (Heteroskedasticity and Autocorrelation Consistent)**:
+
+```{=tex}
+\begin{equation}
+\hat{S}_{NW} = \hat{\Gamma}_0 + \sum_{j=1}^{q} \left(1 - \frac{j}{q+1} \right)(\hat{\Gamma}_j + \hat{\Gamma}_j') (\#eq:83)
+\end{equation}
+```
+### Testes usando GMM
+
+A estrutura do GMM permite realizar testes de validade dos instrumentos e da especificação do modelo:
+
+**Teste de Sobreidentificação (J-test de Hansen)**: Se houver mais condições de momento do que parâmetros ($m > k$), é possível testar a validade dos momentos excedentes:
+
+```{=tex}
+\begin{equation}
+J_T(\hat{\theta}) = T \cdot g_T(w, \hat{\theta})' \hat{W}_T g_T(w, \hat{\theta}) (\#eq:84)
+\end{equation}
+```
+Sob a hipótese nula de validade dos momentos, temos:
+
+```{=tex}
+\begin{equation}
+J_T(\hat{\theta}) \sim \chi^2_{m - k} (\#eq:85)
+\end{equation}
+```
+**Testes de Hipóteses Lineares**: Sejam restrições lineares sobre os parâmetros: $R\theta = r$. O teste estatístico baseado em Wald é dado por:
+
+```{=tex}
+\begin{equation}
+W = (R\hat{\theta} - r)' [R \hat{V}_\theta R']^{-1} (R\hat{\theta} - r) \sim \chi^2_q (\#eq:86)
+\end{equation}
+```
+onde $q$ é o número de restrições.Cabe salientar que **tanto o teste** $J$ como o teste $W$ são válidos assintoticamente. Amostras pequenas podem requerer correções (e.g., Bootstrap).
+
+## Vetor Autorregressivo - VAR
+
+A maioria dos modelos econômicos é composta por diversas variáveis inter-relacionadas. Um exemplo clássico é o sistema IS-LM-BP da macroeconomia, que pode ser expresso por um conjunto de equações simultâneas. Nesse contexto, os **Vetores Autorregressivos (VAR)** oferecem uma abordagem robusta para modelar sistemas multivariados, permitindo estimar essas relações de forma dinâmica e com base em dados.
+
+### Forma Estrutural e Forma Reduzida
+
+A forma estrutural de um modelo VAR de ordem ( p ), com ( n ) variáveis endógenas ( \mathbf{x}\_t ), pode ser expressa como:
+
+\[ B_0 \mathbf{x}*t = B_1* \mathbf{x}{t-1} + B_2 \mathbf{x}*{t-2} +* \cdots + B_p \mathbf{x}{t-p} + \mathbf{u}\_t (#eq:87) \]
+
+onde ( B_0 ) é uma matriz não diagonal que permite que as variáveis se influenciem contemporaneamente. No entanto, **não é possível estimar diretamente esse sistema pela técnica de Mínimos Quadrados Ordinários (OLS)**, pois há simultaneidade entre as variáveis: por exemplo, ( y_t ) afeta ( z_t ) e ( z_t ) afeta ( y_t ) no mesmo período. Isso resulta em um viés por equações simultâneas, pois os regressores estarão correlacionados com os erros.
+
+Para contornar esse problema, o sistema é transformado em uma **forma reduzida**, onde as variáveis contemporâneas do lado direito são eliminadas:
+
+\[ \mathbf{x}*t = A_0 + A_1* \mathbf{x}{t-1} + A_2 \mathbf{x}*{t-2} +* \cdots + A_p \mathbf{x}{t-p} + \boldsymbol{\varepsilon}\_t (#eq:88) \]
+
+Nessa forma, cada equação contém apenas variáveis defasadas (predeterminadas), permitindo a estimação por OLS sem viés, sob a suposição de que ( \boldsymbol{\varepsilon}\_t ) é um vetor de erros com média zero, variância constante e sem autocorrelação serial.
+
+### Críticas aos Modelos Estruturais e Motivação para o VAR
+
+A proposta dos modelos VAR foi fortemente impulsionada pelas críticas de \textcite{Sims1980} aos modelos estruturais tradicionais. Segundo Sims, as "restrições de identificação incríveis" impostas para estimar os parâmetros estruturais (por exemplo, exogenidade forte e exclusões arbitrárias) não possuíam fundamentação econômica sólida. Assim, ele propôs uma abordagem mais flexível: incluir todas as variáveis endógenas relevantes e estimar um sistema VAR com poucas restrições, permitindo que os dados "falem por si".
+
+Uma consequência desse método é que os modelos VAR geralmente possuem muitos parâmetros. Por exemplo, para ( n ) variáveis e ordem ( p ), são estimados ( n + pn\^2 ) parâmetros. Ainda assim, essa estratégia evita a imposição de restrições errôneas e facilita a análise das interações entre as variáveis.
+
+### Estacionariedade e Transformações nas Variáveis
+
+Há uma controvérsia sobre a necessidade de trabalhar com variáveis estacionárias. Sims (1980) e Sims,Stock e Watson (1990) argumentam que, mesmo na presença de raízes unitárias, não se deve diferenciar as séries. A principal razão é que a diferenciação pode eliminar informações relevantes sobre as co-movimentações das variáveis, especialmente se houver relações de cointegração.
+
+Por outro lado, se o objetivo é estimar relações estruturais e realizar inferências válidas, a maioria dos autores recomenda transformar as variáveis para garantir estacionariedade, evitando problemas de regressões espúrias.
+
+### Identificação da Forma Estrutural a partir da Forma Reduzida
+
+Embora o VAR em forma reduzida seja útil para análise de previsão e resposta a choques, a identificação dos efeitos econômicos exige a recuperação da estrutura subjacente. Para isso, é necessário impor \textbf{restrições identificadoras} na matriz de covariância dos erros estruturais.
+
+Suponha que ( \boldsymbol{\varepsilon}\_t = B_0\^{-1} \mathbf{u}\_t ), onde ( \mathbf{u}*t ) são os choques estruturais. Como a matriz de covariância (* \Sigma{\varepsilon} ) é simétrica, existem no máximo ( \frac{n(n+1)}{2} ) elementos independentes. Contudo, o número de elementos na matriz ( B_0 ) é ( n\^2 ). Portanto, para identificar ( B_0 ), precisamos impor ( n(n-1)/2 ) restrições adicionais.
+
+Essas restrições podem ser motivadas por teoria econômica (restrições contemporâneas, de longo prazo, ou baseadas em ordenações recursivas) e são fundamentais para interpretar os choques estruturais e simular políticas econômicas (impulse response functions, variance decompositions, etc.).
+
+### Especificação do Modelo
+
+A escolha da ordem ( p ) do modelo é crítica. Podemos utilizar critérios de informação como AIC, BIC ou HQC. No entanto, ao aumentar o número de variáveis endógenas ou o valor de ( p ), o número de parâmetros cresce rapidamente, gerando problemas de sobreajuste e imprecisão nos intervalos de confiança.
+
+Há também um trade-off entre definir um ( p ) pequeno (resíduos autocorrelacionados) e um ( p ) muito grande (excesso de parâmetros insignificantes). Em geral, define-se um ( p\_{\text{max}} ) razoável e compara-se os critérios de informação para diferentes ordens.
+
+### Exemplo Ilustrativo: Séries Simuladas por um Processo VAR(1)
+
+Para ilustrar a dinâmica entre variáveis em um processo VAR, podemos simular um modelo simples com duas variáveis, no qual ambas dependem das defasagens de si mesmas e da outra variável. Suponha o seguinte processo VAR(1):
+
+\[
+
+```{=tex}
+\begin{bmatrix}
+x_{1t} \\
+x_{2t}
+\end{bmatrix}
+```
+=
+
+```{=tex}
+\begin{bmatrix}
+0.5 & 0.3 \\
+0.1 & 0.4
+\end{bmatrix}
+\begin{bmatrix}
+x_{1,t-1} \\
+x_{2,t-1}
+\end{bmatrix}
+```
+-   \boldsymbol{\varepsilon}\_t \quad \text{com } \boldsymbol{\varepsilon}\_t \sim \mathcal{N}(0, I_2) \]
+
+O seguinte código em **R** simula esse processo e apresenta os gráficos das séries temporais geradas:
+
+```{r}
+#| label: chunk-46
+# Pacotes necessários
+library(MASS)
+library(ggplot2)
+library(tidyr)
+library(dplyr)
+
+# Parâmetros
+set.seed(123)
+T <- 100
+A <- matrix(c(0.5, 0.3,
+              0.1, 0.4), nrow = 2, byrow = TRUE)
+
+# Inicialização
+X <- matrix(0, nrow = T, ncol = 2)
+colnames(X) <- c("x1", "x2")
+e <- mvrnorm(n = T, mu = c(0, 0), Sigma = diag(2))
+
+# Simulação VAR(1)
+for (t in 2:T) {
+  X[t, ] <- A %*% X[t - 1, ] + e[t, ]
+}
+
+# Transformação para gráfico
+df <- as.data.frame(X)
+df$tempo <- 1:T
+df_long <- pivot_longer(df, cols = c("x1", "x2"),
+                        names_to = "variavel", values_to = "valor")
+
+# Gráfico
+ggplot(df_long, aes(x = tempo, y = valor, color = variavel)) +
+  geom_line(size = 1) +
+  labs(title = "Séries simuladas por um modelo VAR(1)",
+       x = "Tempo", y = "Valor") +
+  theme_minimal()
+```
+
+O gráfico resultante evidencia como os choques em uma das variáveis influenciam a trajetória da outra ao longo do tempo. Esse comportamento interdependente entre as séries é uma das principais justificativas para o uso de modelos VAR na análise de séries temporais multivariadas.
+
+### Estabilidade e Estacionariedade
+
+Segundo Lütkepohl (2007), a \textbf{condição de estacionariedade} de um VAR($p$) está relacionada à \textbf{estabilidade} do sistema. Em termos matriciais, define-se a matriz companheira do sistema e verifica-se se todas as raízes do polinômio característico estão fora do círculo unitário no plano complexo.
+
+### Especificação de modelo VAR
+
+A escolha da ordem $p$ do modelo VAR é fundamental para assegurar resíduos não autocorrelacionados e estimações eficientes. Contudo, trata-se de uma tarefa complexa, já que os resíduos de cada equação do sistema podem requerer diferentes ordens.
+
+Como no caso univariado, podemos utilizar critérios de informação como AIC, BIC ou HQ para determinar a ordem ótima. Define-se um valor máximo $p_{\text{max}}$ e estima-se o modelo para diferentes valores de $p \leq p_{\text{max}}$. Há, porém, um trade-off:
+
+$p_{\text{max}}$ muito pequeno $\Rightarrow$ resíduos autocorrelacionados.
+
+$p_{\text{max}}$ muito grande $\Rightarrow$ perda de graus de liberdade e intervalos de confiança imprecisos.
+
+### Testando hipóteses
+
+Uma vez estimado o modelo não restrito, impõem-se restrições nos coeficientes e realiza-se o teste de \textbf{razão de verossimilhança} (LR test) para avaliar a validade das restrições.
+
+### Inferência
+
+Nos modelos com variáveis não estacionárias, a inferência sobre hipóteses conjuntas só é válida se os coeficientes testados estiverem associados a variáveis estacionárias. Em consequência, algumas hipóteses podem ser testadas via testes F ou $\chi^2$, enquanto outras não.
+
+### Verificação dos resíduos
+
+Os testes de diagnóstico utilizados para modelos univariados podem ser adaptados para o contexto multivariado, por meio da generalização matricial. Os principais testes aplicáveis aos resíduos do VAR são:
+
+**Teste de Ljung-Box multivariado** --- verifica autocorrelação dos resíduos até uma certa defasagem.
+
+**Teste de Breusch-Godfrey (LM)** --- verifica autocorrelação serial multivariada.
+
+**Teste de Normalidade de Jarque-Bera Multivariado** --- verifica a hipótese de normalidade conjunta dos resíduos.
+
+Esta seção se restringe à análise de variáveis estacionárias. Embora Sims (1980) e Sims, Stock e Watson (1990) tenham admitido a possibilidade de modelos VAR mistos (com variáveis estacionárias e não estacionárias), esses casos requerem um tratamento adicional, como os modelos VEC (vetores com correção de erro), que serão discutidos em seções posteriores.
+
+### Previsão
+
+Uma das principais aplicações dos modelos VAR é a realização de previsões condicionais ou incondicionais de séries temporais. Supondo um modelo VAR($p$) estimado:
+
+```{=tex}
+\begin{equation}
+X_t = A_1 X_{t-1} + \cdots + A_p X_{t-p} + u_t (\#eq:89)
+\end{equation}
+```
+É possível projetar $X_{T+h}$ para $h > 0$ com base nos dados até $T$. A previsão incondicional é dada pelo uso recursivo das equações estimadas, assumindo que $u_{T+h} = 0$.
+
+### Função Impulso-Resposta (FIR)
+
+A função impulso-resposta mede o efeito dinâmico de um choque unitário em uma variável sobre as demais variáveis do sistema ao longo do tempo. No contexto de um VAR estimado na forma reduzida, os resíduos não são ortogonais. Para resolver isso, aplicamos uma decomposição de Cholesky da matriz de variância-covariância dos resíduos.
+
+```{=tex}
+\begin{equation}
+\text{IRF}_h = \frac{\partial X_{t+h}}{\partial \varepsilon_t} (\#eq:90)
+\end{equation}
+```
+**Exemplo em R**:
+
+#### Intervalo de Confiança da FIR
+
+Os intervalos de confiança são gerados via bootstrap dos resíduos, permitindo avaliar a significância estatística do efeito dos choques.
+
+### Decomposição da Variância
+
+A decomposição da variância mostra a proporção da variância do erro de previsão de uma variável que se deve a choques em cada uma das variáveis do modelo, ao longo de diferentes horizontes.
+
+### Teste de Causalidade de Granger
+
+Esse teste verifica se a inclusão de defasagens de uma variável $X$ ajuda a prever outra variável $Y$, isto é, se $X \rightarrow Y$ em termos de causalidade de Granger.
+
+```{=tex}
+\begin{equation}
+H_0: \text{Defasagens de } X \text{ n\~ao ajudam a prever } Y (\#eq:91)
+\end{equation}
+```
+### Modelagem Empírica: Estimação, Previsão e Inferência com VAR
+
+Para consolidar os conceitos desenvolvidos até aqui, aplicamos um modelo VAR com três variáveis macroeconômicas mensais brasileiras, no período de 2012 a 2023:
+
+-   **PIB industrial (proxy do nível de atividade)**\
+-   **Taxa Selic (indicador da política monetária)**\
+-   **Câmbio nominal (R\$/US\$)**
+
+As séries foram obtidas no IPEADATA e transformadas para garantir **estacionariedade em primeira diferença**. Como não exploraremos cointegração nesta aula, adotamos o VAR em diferenças (DVAR).
+
+#### Etapas da Estimação no VAR
+
+1.  Verificação da estacionariedade das séries
+2.  Transformação em primeiras diferenças (se necessário)
+3.  Escolha da ordem do VAR (critérios AIC, BIC, HQ)
+4.  Estimação da forma reduzida com `VAR()`
+5.  Diagnóstico dos resíduos
+6.  Cálculo das Funções Impulso-Resposta (IRF)
+7.  Decomposição da Variância do Erro de Previsão (FEVD)
+8.  Testes de Causalidade de Granger
+
+#### Estimação e Previsão
+
+```{r}
+#| label: chunk-47
+# 1. Pacotes e séries
+library(vars)
+library(ipeadatar)
+library(lubridate)
+library(dplyr)
+library(tidyr)
+library(purrr)
+library(tseries)
+library(bootUR)
+library(VARshrink)
+library(ggplot2)
+library(plotly)
+library(tibble)
+library(reactable)
+
+# 2. Coleta das séries
+series_codes <- c(
+  pib_industrial = "BM12_PIB12",
+  selic = "BM12_TJCDI12",
+  dolar = "BM12_ERV12",
+  ipca = "PRECOS12_IPCA12"
+)
+
+dados_raw <- map_df(series_codes, ~ ipeadata(.x), .id = "variavel")
+
+
+
+# 3. Organização, deflacionamento e diferenciação das séries
+dados_mensais <- dados_raw %>%
+  dplyr::select(variavel, date, value) %>%
+  tidyr::pivot_wider(names_from = variavel, values_from = value) %>%
+  tidyr::drop_na(pib_industrial, ipca) %>%
+  dplyr::arrange(date) %>%
+  dplyr::mutate(
+    ipca_base100 = ipca / first(ipca) * 100,
+    pib_real = pib_industrial / ipca_base100 * 100
+  )
+
+
+# Séries em primeira diferença
+dados_diff <- dados_mensais %>%
+  arrange(date) %>%
+  mutate(
+    dpib_real = c(NA, diff(log(pib_real))),
+    ddolar = c(NA, diff(log(dolar))),
+    dselic = c(NA, diff(log(selic)))
+  ) %>%
+  slice(-1)
+
+# Janela temporal: 2012-2023
+ts_dados <- dados_diff %>%
+  filter(date >= as.Date("2012-01-01") & date <= as.Date("2023-12-31")) %>%
+  select(dpib_real, ddolar, dselic)
+
+ts_matrix <- ts(ts_dados, start = c(2012, 2), frequency = 12)
+# Estimação do modelo VAR
+modelo_var <- VAR(ts_matrix, p = 3, type = "const")
+
+# Previsão de 12 períodos à frente com intervalo de confiança
+prev <- predict(modelo_var, n.ahead = 12, ci = 0.95)
+
+# Gráfico da previsão
+plot(prev)
+```
+
+#### Função Impulso-Resposta (IRF) Cumulativa
+
+```{r}
+#| label: chunk-48
+# Gerar IRF Cumulativa
+irf_acum <- irf(modelo_var, n.ahead = 12, boot = TRUE, ci = 0.95, cumulative = TRUE)
+# Nomes das variáveis de resposta e choques
+variaveis_respostaC <- names(irf_acum$irf)
+variaveis_respostaC
+choquesC <- colnames(irf_acum$irf[[1]])  # colunas das matrizes
+
+# Montagem da tibble com todos os IRFs
+irf_dfcum <- map_dfr(variaveis_respostaC, function(resp) {
+  map_dfr(choquesC, function(shock) {
+    tibble(
+      horizon = 0:(nrow(irf_acum$irf[[resp]]) - 1),
+      response = irf_acum$irf[[resp]][, shock],
+      lower = irf_acum$Lower[[resp]][, shock],
+      upper = irf_acum$Upper[[resp]][, shock],
+      variable = resp,
+      shock = shock
+    )
+  })
+})
+irf_dfcum
+# Visualização básica com ggplot2
+pcum <- ggplot(irf_dfcum, aes(x = horizon, y = response)) +
+  geom_line(color = "blue") +
+  geom_ribbon(aes(ymin = lower, ymax = upper), fill = "gray", alpha = 0.3) +
+  facet_grid(variable ~ shock, scales = "free_y") +
+  theme_minimal() +
+  labs(
+    title = "Funções Impulso-Resposta Cumulativa com Intervalo de Confiança (95%)",
+    x = "Horizonte (meses)",
+    y = "Resposta"
+  )
+
+# Tornar interativo com plotly
+ggplotly(pcum)
+```
+
+#### Decomposição da Variância (FEVD)
+
+```{r}
+#| label: chunk-49
+fevd_var <- fevd(modelo_var, n.ahead = 12)
+fevd_var
+
+plot_fevd_ggplotly <- function(fevd_object, titulo = "Decomposição da Variância dos Erros de Previsão") {
+  # Verifica se é uma lista compatível com fevd()
+  if (!is.list(fevd_object) || !all(purrr::map_lgl(fevd_object, is.matrix))) {
+    stop("O objeto fornecido não é uma saída válida da função fevd() do pacote 'vars'.")
+  }
+  
+  # Extrai nomes
+  variaveis <- names(fevd_object)
+  horizonte <- nrow(fevd_object[[1]])
+  choques <- colnames(fevd_object[[1]])
+  
+  # Monta data frame para ggplot
+  fevd_df <- purrr::map_dfr(variaveis, function(var) {
+    tibble::as_tibble(fevd_object[[var]]) %>%
+      dplyr::mutate(horizon = 1:horizonte) %>%
+      tidyr::pivot_longer(
+        cols = all_of(choques),
+        names_to = "shock",
+        values_to = "percent"
+      ) %>%
+      dplyr::mutate(variable = var)
+  })
+  
+  # Gráfico de barras empilhadas com ggplot2 + plotly
+  p <- ggplot2::ggplot(fevd_df, ggplot2::aes(x = horizon, y = percent, fill = shock)) +
+    ggplot2::geom_bar(stat = "identity", position = "stack") +
+    ggplot2::facet_wrap(~ variable, ncol = 1) +
+    ggplot2::scale_y_continuous(labels = scales::percent_format(scale = 1)) +
+    ggplot2::labs(
+      title = titulo,
+      x = "Horizonte (períodos)",
+      y = "Contribuição percentual dos choques"
+    ) +
+    ggplot2::theme_minimal()
+  
+  plotly::ggplotly(p)
+}
+
+
+plot_fevd_ggplotly(fevd_var)
+```
+
+```{r}
+#| label: chunk-50
+#Apresentação em tabela
+
+tabela_fevd_por_variavel <- function(fevd_object, variavel, titulo = NULL) {
+  if (!is.list(fevd_object) || !all(purrr::map_lgl(fevd_object, is.matrix))) {
+    stop("O objeto fornecido não é uma saída válida da função fevd().")
+  }
+  
+  if (!(variavel %in% names(fevd_object))) {
+    stop(paste0("A variável '", variavel, "' não está presente no objeto fevd()."))
+  }
+  
+  if (is.null(titulo)) {
+    titulo <- paste0("Decomposição da Variância para: ", variavel)
+  }
+  
+  # Extrai e escala os dados (multiplica por 100)
+  fevd_tab <- fevd_object[[variavel]] %>%
+    tibble::as_tibble() %>%
+    dplyr::mutate(across(everything(), ~ .x * 100)) %>%
+    dplyr::mutate(Horizonte = 1:n()) %>%
+    dplyr::select(Horizonte, dplyr::everything())
+  
+  choques <- setdiff(names(fevd_tab), "Horizonte")
+  
+  col_defs <- purrr::map(choques, ~ reactable::colDef(
+    format = reactable::colFormat(suffix = "%", digits = 1)
+  ))
+  names(col_defs) <- choques
+  
+  reactable::reactable(
+    fevd_tab,
+    columns = col_defs,
+    bordered = TRUE,
+    striped = TRUE,
+    highlight = TRUE,
+    pagination = FALSE,
+    showPageSizeOptions = FALSE,
+    defaultPageSize = nrow(fevd_tab),
+    theme = reactable::reactableTheme(
+      headerStyle = list(background = "#f7f7f8")
+    )
+  )
+}
+
+
+
+tabela_fevd_por_variavel(fevd_var, "dpib_real")
+tabela_fevd_por_variavel(fevd_var, "ddolar")
+tabela_fevd_por_variavel(fevd_var, "dselic")
+```
+
+#### Teste de Causalidade de Granger
+
+```{r}
+#| label: chunk-51
+causality(modelo_var, cause = "dselic")$Granger
+```
+
+#### Considerações Finais
+
+A aplicação prática do modelo VAR evidencia:
+
+-   Previsões multivariadas recursivas
+-   Impactos dinâmicos via IRF
+-   Decomposição da variância para interpretação da relevância dos choques
+-   Testes de causalidade temporais
+
+Esta estrutura será ampliada posteriormente com modelos VECM para casos com cointegração entre variáveis I(1).
+
+### 2.2.14 VAR Estrutural (SVAR)
+
+O modelo VAR estrutural (SVAR) busca recuperar relações contemporâneas entre variáveis que estão ausentes na forma reduzida. Sua formulação geral é:
+
+\[ B_0 X_t = B_1 X\_{t-1} + \cdots + B_p X\_{t-p} + u_t \]
+
+Transformando para a forma reduzida:
+
+\[ X_t = A_1 X\_{t-1} + \cdots + A_p X\_{t-p} + \varepsilon\_t, \quad \text{com } \varepsilon\_t = B_0\^{-1} u_t \]
+
+Como (\Sigma\_\varepsilon = B_0\^{-1} \Sigma\_u B_0\^{-1'}), é necessário impor (n(n-1)/2) restrições adicionais para identificar (B_0).
+
+#### Abordagens de Identificação:
+
+-   **Cholesky (ordenação recursiva)**: assume que certas variáveis não são afetadas contemporaneamente por outras.
+-   **Restrições contemporâneas estruturais**: baseadas em relações econômicas teóricas.
+-   **Restrições de longo prazo**: exploradas na abordagem de Blanchard e Quah (1989).
+
+O SVAR é amplamente utilizado em política monetária, ciclos econômicos e análise de choques estruturais. Permite interpretações econômicas dos efeitos de choques com fundamentação teórica.
+
+```{r}
+#| label: chunk-52
+# Matriz triangular inferior para identificação via Cholesky
+L <- matrix(NA, nrow = 3, ncol = 3)
+L[upper.tri(L)] <- 0  # zeros acima da diagonal
+
+# Estimação do SVAR com identificação recursiva
+modelo_svar <- SVAR(modelo_var, estmethod = "direct", Amat = L)
+summary(modelo_svar)
+```
+
+### 2.2.15 Decomposição de Blanchard e Quah
+
+Blanchard e Quah (1989) propuseram uma abordagem inovadora para identificar choques estruturais em modelos VAR, impondo **restrições de longo prazo** com base em teorias macroeconômicas.
+
+#### Contribuição empírica:
+
+A abordagem foi pioneira ao utilizar dados macroeconômicos para decompor as flutuações do produto em componentes de **oferta (permanente)** e **demanda (transitório)**. Isso permite quantificar, por exemplo, quanto das flutuações do PIB são atribuíveis a choques tecnológicos versus choques de política monetária.
+
+#### Idéia central:
+
+Impor restrições à matriz acumulada dos efeitos dinâmicos (IRF):
+
+\[ \Psi(1)C = \Theta \]
+
+Por exemplo, se acreditamos que **choques de demanda não têm efeitos permanentes sobre o produto**, impomos que o efeito de longo prazo desses choques seja nulo.
+
+#### Implementação em R:
+
+```{r}
+#| label: chunk-53
+# Exemplo ilustrativo: produto é afetado por choques de oferta no longo prazo
+modelo_bq <- BQ(modelo_var)  # Decomposição de Blanchard e Quah padrão
+summary(modelo_bq)
+```
+
+A interpretação empírica dessa decomposição é essencial em macroeconomia moderna, pois permite: - Identificar choques estruturais - Avaliar a eficácia de políticas - Estudar flutuações cíclicas
+
+```{r}
+#| label: chunk-54
+#| fig-cap: ""
+# IRF estrutural com restrição de longo prazo
+plot(irf(modelo_bq, boot = TRUE))
+```
+
+### 2.2.16 Comparativo: VAR, VAR em Diferenças e SVAR
+
+| Modelo       | Características principais                                                     | Vantagens                                                        | Limitações                                                            |
+|--------------|--------------------------------------------------------------------------------|------------------------------------------------------------------|-----------------------------------------------------------------------|
+| VAR em nível | Estima relações entre variáveis em nível                                       | Preserva interpretação econômica de longo prazo                  | Requer estacionariedade ou cointegração                               |
+| VAR em dif.  | Utiliza diferenças para tornar as séries estacionárias                         | Evita regressões espúrias                                        | Perde informação de longo prazo; difícil interpretação das IRFs       |
+| SVAR         | Identifica choques estruturais com restrições contemporâneas ou de longo prazo | Interpretação econômica robusta; permite IRFs e FEVD estruturais | Requer conhecimento teórico para restrições; sensível à especificação |
+
+> O SVAR representa um passo essencial na análise causal e na fundamentação econômica das relações estimadas em sistemas VAR.
+
+### Vetor de Correção de Erros - VECM
+
+Modelos VAR e VECM são estratégias complementares para a modelagem de séries temporais multivariadas. A principal diferença entre eles está relacionada à estacionariedade das variáveis e à presença (ou não) de relações de equilíbrio de longo prazo.
+
+#### Quando usar VAR?
+
+-   Todas as variáveis são estacionárias (I(0)); ou
+-   As variáveis são I(1), mas o foco está em previsão e não se deseja explorar cointegração.
+
+#### Quando usar VECM?
+
+-   As variáveis são integradas de ordem 1 (I(1));
+-   Há indícios de cointegração entre elas (relação de equilíbrio de longo prazo);
+-   Deseja-se separar os efeitos de curto e longo prazo.
+
+#### Etapas para Escolha do Modelo:
+
+1.  **Teste de Estacionariedade**: aplicar testes ADF, KPSS ou PP para verificar se as variáveis são I(0) ou I(1).
+2.  **Se todas forem I(0)**: usar VAR em nível.
+3.  **Se forem I(1)**:
+    -   Aplicar teste de cointegração de Engle-Granger (para 2 variáveis) ou de Johansen (para 2 ou mais variáveis);
+    -   Se houver cointegração: usar VECM;
+    -   Se não houver: usar VAR em primeiras diferenças.
+
+> O VECM permite incorporar a estrutura de cointegração (via termos de correção de erro), preservando interpretações econômicas de longo prazo.
+
+### Teste de Cointegração de Engle-Granger
+
+O teste de Engle-Granger é um procedimento em dois estágios para detectar cointegração entre duas variáveis ( y_t ) e ( x_t ), ambas integradas de ordem 1 (I(1)). A lógica é simples: se uma combinação linear entre duas séries I(1) resulta em uma série estacionária, então essas séries estão cointegradas.
+
+**Etapa 1: Estimação da relação de longo prazo por MQO:**
+
+\[ y_t = \beta\_0 + \beta\_1 x_t + u_t \]
+
+\*\*Etapa 2: Teste de estacionariedade dos resíduos ( \hat{u}\_t )\*\*
+
+-   Aplica-se o teste ADF (Augmented Dickey-Fuller) sobre os resíduos da regressão;
+-   Se os resíduos forem estacionários (rejeita-se a hipótese nula de raiz unitária), então as variáveis são cointegradas.
+
+**Importante:** O teste de Engle-Granger assume que existe apenas uma relação de cointegração e que a variável dependente está corretamente especificada (assume assimetria). Por isso, ele é recomendado apenas para o caso de duas variáveis.
+
+------------------------------------------------------------------------
+
+#### Teste de Engle-Granger com Variáveis I(2)
+
+O teste de Engle-Granger requer que as variáveis analisadas sejam integradas de ordem 1 (I(1)). Caso alguma das variáveis seja integrada de ordem 2 (I(2)), o procedimento padrão do teste não é válido, pois não há garantia de que a combinação linear resultará em uma série I(1), o que seria necessário para cointegração entre variáveis I(2).
+
+**Soluções em caso de variáveis I(2):**
+
+1.  **Transformar todas as variáveis para I(1)**:
+    -   Aplica-se uma diferenciação adicional às variáveis I(2) para que todas estejam na mesma ordem de integração (I(1));
+    -   Em seguida, aplica-se o teste de Engle-Granger normalmente.
+2.  **Modelagem alternativa**:
+    -   Caso algumas variáveis sejam I(2) e outras I(1), o uso de modelos VAR/VECM torna-se inadequado;
+    -   Modelos com tendências determinísticas ou transformações específicas devem ser utilizados (ex: modelos de cointegração fracionária ou modelos que suportem integrações mistas).
+
+> **Atenção**: sempre verificar a ordem de integração antes de aplicar qualquer teste de cointegração. Testes como ADF e KPSS ajudam a determinar corretamente se as variáveis são I(1) ou I(2).
+
+### Modelo de Correção de Erros
+
+Uma vez identificada a existência de cointegração entre variáveis I(1), o modelo de correção de erros (VECM) é a representação apropriada. O VECM capta tanto a dinâmica de curto prazo quanto o ajuste de longo prazo entre as variáveis.
+
+A forma vetorial geral do VECM é:
+
+\[ \Delta X_t = \Pi X\_{t-1} + \sum\_{i=1}\^{p-1} \Gamma*i* \Delta X{t-i} + \varepsilon\_t \]
+
+Onde: - (X_t) é um vetor (k \times 1) de variáveis endógenas; - (\Pi = \alpha \beta'), com: - (\beta) contendo os vetores de cointegração (relações de equilíbrio); - (\alpha) contendo os coeficientes de ajuste ao desequilíbrio.
+
+Essa decomposição tem importante interpretação econômica: - A matriz (\beta) define os equilíbrios de longo prazo; - A matriz (\alpha) indica a velocidade com que as variáveis retornam ao equilíbrio após um choque.
+
+##### Interpretação econômica do VECM:
+
+-   O termo (\beta' X\_{t-1}) representa os desvios de longo prazo em relação ao equilíbrio;
+-   A matriz (\alpha) mede a resposta de cada variável a esse desequilíbrio;
+-   As defasagens das diferenças capturam os efeitos de curto prazo entre as variáveis.
+
+##### Exemplo em R com `urca`:
+
+```{r}
+#| label: chunk-55
+library(urca)
+
+# 1. Coleta das séries
+series_codes <- c(
+  pib_industrial = "BM12_PIB12",
+  selic = "BM12_TJCDI12",
+  dolar = "BM12_ERV12",
+  ipca = "PRECOS12_IPCA12"
+)
+
+dados_raw <- map_df(series_codes, ~ ipeadata(.x), .id = "variavel")
+
+# 2. Organização, deflacionamento e diferenciação das séries
+dados_mensais <- dados_raw %>%
+  dplyr::select(variavel, date, value) %>%
+  tidyr::pivot_wider(names_from = variavel, values_from = value) %>%
+  tidyr::drop_na(pib_industrial, ipca) %>%
+  dplyr::arrange(date) %>%
+  dplyr::mutate(
+    ipca_base100 = ipca / first(ipca) * 100,
+    pib_real = pib_industrial / ipca_base100 * 100
+  )
+
+# 3. Janela temporal: 2012-2023 para dados em nível
+ts_dados_nivel <- dados_mensais %>%
+  filter(date >= as.Date("2012-01-01") & date <= as.Date("2023-12-31")) %>%
+  select(pib_real, dolar, selic)
+
+# 4. Série temporal em nível
+ts_matrix_nivel <- ts(ts_dados_nivel, start = c(2012, 1), frequency = 12)
+
+vecm_model <- ca.jo(ts_matrix_nivel, type = "trace", ecdet = "const", K = 3)
+summary(vecm_model)
+```
+
+```{r}
+#| label: chunk-56
+# Estimação do modelo VECM com r = 1 (número de vetores de cointegração)
+vecm_rlm <- cajorls(vecm_model, r = 1)
+summary(vecm_rlm$rlm)
+```
+
+### Teste de Cointegração de Johansen
+
+#### Teoria do Teste de Johansen
+
+O teste de Johansen (1988, 1991) fornece uma estrutura rigorosa para testar e estimar relações de cointegração entre variáveis I(1), utilizando a forma vetorial de correção de erros (VECM):
+
+\[ \Delta X_t = \Pi X\_{t-1} + \sum\_{i=1}\^{p-1} \Gamma*i* \Delta X{t-i} + \varepsilon\_t \]
+
+O teste se baseia na análise da matriz de longo prazo ( \Pi ), cuja decomposição é dada por:
+
+\[ \Pi = \alpha \beta' \]
+
+-   ( \beta ) representa os vetores de cointegração (relações de equilíbrio de longo prazo);
+-   ( \alpha ) representa a matriz de ajustes ao desequilíbrio (velocidade de correção).
+
+Se ( \Pi = 0 ), não há cointegração (nenhum vetor de cointegração).\
+Se ( \text{rank}(\Pi) = r ), com ( 0 \< r \< k ), existem ( r ) vetores de cointegração.\
+Se ( \text{rank}(\Pi) = k ), o vetor ( X_t ) é estacionário em nível.
+
+------------------------------------------------------------------------
+
+#### Estatísticas do Teste
+
+A verificação do número de vetores de cointegração ( r ) é feita com base nos **valores próprios** (autovalores) da matriz ( \Pi ), por meio de duas estatísticas:
+
+1.  **Estatística TRAÇO (Trace Test):**
+
+\[ \lambda*{*\text{trace}}(r) = -T \sum{i=r+1}\^{k} \ln(1 - \hat{\lambda}\_i) \]
+
+-   Testa a hipótese nula: ( r ) ou menos vetores de cointegração.
+-   Rejeita-se ( H_0 ) se o valor for maior que o valor crítico da tabela de Johansen.
+
+2.  **Estatística do Valor Próprio Máximo (Max Eigenvalue):**
+
+\[ \lambda*{*\text{max}}(r, r+1) = -T \ln(1 - \hat{\lambda}{r+1}) \]
+
+-   Testa a hipótese de ( r ) vetores contra a hipótese alternativa de ( r + 1 ).
+-   Comparada a um valor crítico específico.
+
+------------------------------------------------------------------------
+
+#### Estimação por Máxima Verossimilhança
+
+Johansen demonstrou que a matriz ( \Pi ) pode ser estimada por máxima verossimilhança, assumindo que os erros ( \varepsilon\_t ) seguem uma distribuição normal multivariada.
+
+A função de verossimilhança é maximizada sob diferentes restrições para obter as estatísticas de teste. A decomposição da matriz ( \Pi ) por autovalores e autovetores fornece:
+
+-   Os vetores ( \beta ) (relações de equilíbrio);
+-   Os vetores ( \alpha ) (ajustes de curto prazo).
+
+A abordagem é particularmente poderosa em sistemas com **mais de duas variáveis**, onde o teste de Engle-Granger se torna limitado.
+
+------------------------------------------------------------------------
+
+### Resumo das Etapas do Teste de Johansen
+
+1.  Verifique se todas as variáveis são I(1);
+2.  Escolha a ordem do VAR com base em AIC, BIC, HQ;
+3.  Estime o modelo VECM;
+4.  Aplique o teste de Johansen (traça e/ou valor próprio máximo);
+5.  Se houver cointegração, estime o VECM com os vetores ( \beta ) e ajustes ( \alpha );
+6.  Caso contrário, estime um VAR em diferenças.
+
+O teste de Johansen é o procedimento mais robusto para detectar cointegração em sistemas com múltiplas variáveis. Ele utiliza uma abordagem multivariada baseada em modelos VAR, por meio de uma representação vetorial de correção de erros (VECM).
+
+O teste estima o número de vetores de cointegração entre as variáveis endógenas, e sua decisão baseia-se em dois testes principais:
+
+-   Estatística da Traza (*trace statistic*);
+-   Estatística do valor próprio máximo (*maximum eigenvalue*).
+
+No exemplo abaixo, realizamos o teste com três variáveis macroeconômicas em nível: PIB real, dólar e Selic.
+
+```{r}
+#| label: chunk-57
+library(urca)
+
+# Teste de Johansen com constante no vetor de cointegração e 2 defasagens no VAR
+vecm_model <- ca.jo(ts_matrix_nivel, type = "trace", ecdet = "const", K = 3)
+summary(vecm_model)
+```
+
+#### Interpretação dos resultados do Teste de Johansen
+
+O objetivo do teste é verificar se existe alguma **combinação linear estacionária (cointegrada)** entre as variáveis analisadas. Os resultados mostram:
+
+| Hipótese nula | Teste | 10%   | 5%    | 1%    |
+|---------------|-------|-------|-------|-------|
+| ( r \leq 2 )  | 3.85  | 7.52  | 9.24  | 12.97 |
+| ( r \leq 1 )  | 9.66  | 17.85 | 19.96 | 24.60 |
+| ( r = 0 )     | 16.48 | 32.00 | 34.91 | 41.07 |
+
+#### ✔️ Interpretação
+
+-   Para ( r = 0 ), a estatística de teste (16.48) é **inferior** ao valor crítico de 32.00 (a 10%): **não rejeitamos ( r = 0 )**;
+-   Para ( r \leq 1 ) e ( r \leq 2 ), os valores do teste também são inferiores aos limites críticos;
+-   **Conclusão**: **não há evidência de cointegração entre as variáveis**.
+
+O resultado sugere que o modelo VECM **não deve ser utilizado**, e o mais apropriado é modelar a relação entre essas variáveis por um **VAR em primeiras diferenças**.
+
+------------------------------------------------------------------------
+
+#### Matrizes estimadas
+
+#### Vetores de cointegração (( \beta )):
+
+A matriz `Eigenvectors` fornece combinações lineares entre as variáveis que representariam relações de equilíbrio de longo prazo, caso existisse cointegração. Como o teste de Johansen **não indicou cointegração**, esses coeficientes **não devem ser interpretados diretamente** neste caso.
+
+#### Matriz de ajustes (( \alpha )):
+
+A matriz `Weights W` mostra como cada variável responde ao desequilíbrio em relação ao equilíbrio de longo prazo. Por exemplo, a variável `selic.d` possui um coeficiente ( \alpha \approx 0.0025 ), indicando um ajuste **fraco** à relação de longo prazo --- caso ela existisse.
+
+------------------------------------------------------------------------
+
+#### Conclusão didática
+
+-   O teste de Johansen é uma ferramenta essencial para detectar **relações de cointegração multivariadas**;
+-   Ele permite identificar **quantos vetores de cointegração existem** e, se houver, aplicar o modelo VECM;
+-   Quando não há cointegração (como neste caso), a modelagem deve seguir por um **VAR em primeiras diferenças**, que descreve a dinâmica de curto prazo entre as variáveis.
+
+### Testes de Hipóteses sobre Vetores de Cointegração
+
+Após identificar a existência de ( r ) vetores de cointegração por meio do teste de Johansen, é possível testar **hipóteses adicionais sobre os vetores (**\beta) ou sobre a matriz de ajustes (\alpha).
+
+Esses testes são realizados utilizando o procedimento de **verossimilhança restrita**, comparando o modelo irrestrito com versões restritas que impõem as hipóteses de interesse.
+
+------------------------------------------------------------------------
+
+#### a) Teste de Exclusão de Variáveis no Vetor de Cointegração
+
+Verifica se uma variável específica **não pertence ao vetor de cointegração**. Por exemplo:
+
+\[ H_0: \beta\_i = 0 \]
+
+Este teste avalia se a ( i )-ésima variável não participa da relação de equilíbrio de longo prazo.
+
+-   Se a hipótese for **rejeitada**, a variável está cointegrada com as demais;
+-   Se **não rejeitada**, a variável não faz parte da relação de longo prazo.
+
+------------------------------------------------------------------------
+
+#### b) Teste de Igualdade ou Proporcionalidade entre Vetores
+
+Permite testar restrições do tipo:
+
+\[ H_0: \beta\_1 = \beta\_2 \quad \text{ou} \quad H_0: \beta = c \cdot v \]
+
+Essas hipóteses são úteis para verificar, por exemplo, se dois vetores de cointegração são proporcionais (o que implicaria unicidade do vetor de equilíbrio), ou se uma estrutura teórica específica é válida.
+
+------------------------------------------------------------------------
+
+#### c) Testes de Restrições Lineares Gerais sobre (\beta)
+
+Considera hipóteses da forma:
+
+\[ H_0: R \beta = q \]
+
+onde: - ( R ) é uma matriz de restrições conhecidas; - ( q ) é um vetor de constantes.
+
+Esses testes são feitos com base em **estatísticas de razão de verossimilhança**:
+
+\[ LR = -2(\ell*{*\text{restrita}} - \ell{\text{irrestrita}}) \sim \chi\^2_q \]
+
+onde ( q ) é o número de restrições impostas.
+
+------------------------------------------------------------------------
+
+#### Exemplo prático em `R` com `urca`
+
+O pacote `{urca}` permite a realização de testes sobre (\beta) após a estimação com `ca.jo()`. Um exemplo de exclusão de uma variável é:
+
+```{r}
+#| label: chunk-58
+# Supõe-se que vecm_model foi estimado com ca.jo(...)
+
+# Testar se a variável 3 (por exemplo, SELIC) não pertence ao vetor de cointegração
+# H0: beta[3] = 0
+
+vecm_model <- ca.jo(ts_matrix_nivel, type = "trace", ecdet = "const", K = 3)
+vecm_rls <- cajorls(vecm_model, r = 1)
+vecm_rls$beta  # Verifique o vetor cointegrante
+
+library(car)
+
+# Modelo de curto prazo para a variável 1 (∆dpib_real)
+modelo_eq1 <- vecm_rls$rlm
+summary(modelo_eq1)
+
+# Testar se o coeficiente de ect1 na equação da variável dpib_real é zero
+linearHypothesis(modelo_eq1, "ect1 = 0")
+
+
+```
+
+> Se não rejeita $H_0$, então a variável não responde ao desequilíbrio de longo prazo; se rejeita $H_0$, ela se ajusta para restaurar o equilíbrio de longo prazo.
+
+#### Estimação de (\Phi) por Máxima Verossimilhança
+
+No modelo VECM, a matriz de longo prazo (\Phi), também denotada por ( \Pi ), carrega toda a informação sobre cointegração e é dada por:
+
+\[ \Phi = \Pi = \alpha \beta' \]
+
+Johansen (1988, 1991) propôs um método baseado em **máxima verossimilhança (MV)** para estimar os componentes (\alpha) (matriz de ajustes) e (\beta) (vetores de cointegração), assumindo que os erros do VECM seguem uma distribuição normal multivariada.
+
+------------------------------------------------------------------------
+
+#### Etapas da Estimação de Johansen
+
+1.  **Transforma o VAR em forma de VECM**, extraindo:
+    -   ( \Delta X_t ): primeiras diferenças das variáveis;
+    -   ( X\_{t-1} ): defasagem em nível (representando o equilíbrio de longo prazo);
+    -   Defasagens adicionais: ( \Delta X\_{t-1}, \ldots, \Delta X\_{t-p+1} ) para capturar a dinâmica de curto prazo.
+2.  **Regressão auxiliar (resíduos ortogonais)**:
+    -   Estima-se uma regressão das diferenças e da defasagem em nível em relação aos termos de controle (defasagens e determinísticos), e se extrai os resíduos.
+3.  **Constrói-se uma matriz de covariância canônica entre os resíduos**:
+    -   Uma análise dos autovalores de uma equação canônica entre os resíduos leva aos vetores de cointegração ( \beta ).
+4.  **Seleciona-se o número de vetores cointegrantes ( r )**:
+    -   Usa-se as estatísticas de traza e de valor próprio máximo para determinar o posto de (\Pi).
+5.  **Estima-se (**\alpha) e (\beta) simultaneamente:
+    -   A maximização da função de verossimilhança sujeita à restrição ( \text{rank}(\Pi) = r ) fornece estimativas consistentes para ( \alpha ) e ( \beta ).
+
+------------------------------------------------------------------------
+
+#### Interpretação Econômica
+
+-   ( \beta ): representa as **relações de equilíbrio de longo prazo** entre as variáveis.
+    -   Ex: paridade do poder de compra, regra de Taylor, equilíbrio externo, etc.
+-   ( \alpha ): representa **como cada variável responde a desvios** dessas relações de equilíbrio.
+    -   Ex: se ( \alpha\_i \approx 0 ), a variável ( i ) **não ajusta** o desequilíbrio de longo prazo.
+
+------------------------------------------------------------------------
+
+#### Propriedades da Estimação
+
+-   O método é consistente sob fracas condições, mesmo em presença de autocorrelação e heterocedasticidade nos resíduos (se tratadas adequadamente).
+-   É mais eficiente do que métodos bivariados (como Engle-Granger), especialmente quando há mais de dois vetores de cointegração.
+-   Permite a realização de **testes sobre (**\alpha), (\beta) e modelos com **restrições estruturais**.
+
+------------------------------------------------------------------------
+
+#### Conclusão
+
+A estimação de ( \Phi = \alpha \beta' ) por máxima verossimilhança é o núcleo do método de Johansen e permite extrair:
+
+-   As relações de equilíbrio entre variáveis (via ( \beta ));
+-   A dinâmica de correção de curto prazo (via ( \alpha )).
+
+Este procedimento é fundamental para a análise de sistemas econômicos inter-relacionados, como inflação, produto, taxa de câmbio e taxa de juros.
+
+Com isso, concluímos a base teórica e prática do modelo VECM.
+
+### Quadro comparativo: VAR em Diferenças, VAR em Nível e VECM
+
+A escolha entre modelos VAR, VAR em diferenças e VECM depende diretamente das **propriedades de integração e cointegração** das variáveis em estudo.
+
+Abaixo, apresentamos um resumo comparativo:
+
+| Característica                    | VAR em Diferenças                               | VAR em Nível                               | VECM                                      |
+|-----------------------------------|-------------------------------------------------|--------------------------------------------|-------------------------------------------|
+| **Tipo de séries**                | I(1), não cointegradas                          | I(1), mesmo que não cointegradas           | I(1), cointegradas                        |
+| **Relações de longo prazo**       | Eliminadas pelas diferenças                     | Ignoradas                                  | Incorporadas via termo de correção        |
+| **Correção de desequilíbrio**     | Não modelada                                    | Não modelada                               | Modelada explicitamente (( \alpha ))      |
+| **Interpretação econômica**       | Curto prazo                                     | Mais intuitiva, mas potencialmente espúria | Curto e longo prazo simultaneamente       |
+| **Estimação**                     | VAR sobre ( \Delta X_t )                        | VAR sobre ( X_t )                          | Estimação via Johansen (MV)               |
+| **Validade estatística**          | Regressão válida                                | Pode ser espúria se variáveis forem I(1)   | Regressão válida                          |
+| **Exemplo de uso**                | Choques transitórios, sem relação de equilíbrio | Previsão bruta, IRF bruta                  | Inflação e produto com relação estrutural |
+| **Diagnóstico prévio necessário** | Teste de raiz unitária                          | Teste de raiz unitária                     | Teste de raiz unitária + Johansen         |
+| **Tratamento de cointegração**    | Ignorado                                        | Ignorado                                   | Modelado diretamente                      |
+| **Objetivo principal**            | Análise de curto prazo                          | Previsão (mesmo com I(1))                  | Análise de curto e longo prazo            |
+
+------------------------------------------------------------------------
+
+#### Diretriz prática para escolha
+
+1.  **Todas as variáveis são estacionárias (I(0))**:\
+    → Use **VAR em nível**.
+
+2.  **As variáveis são I(1), mas não cointegradas**:\
+    → Use **VAR em diferenças**.
+
+3.  **As variáveis são I(1) e cointegradas**:\
+    → Use **VECM**.
+
+------------------------------------------------------------------------
+
+Essa estrutura ajuda a garantir que o modelo econométrico respeite as propriedades estatísticas das séries e permita inferências válidas tanto no curto quanto no longo prazo.
